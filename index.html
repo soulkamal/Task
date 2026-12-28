@@ -637,6 +637,24 @@
     </div>
   </div>
 
+  <!-- Rename Group / Combo-Box Modal -->
+  <div id="rename-group-modal" class="hidden fixed inset-0 z-50 bg-slate-900/45 backdrop-blur-xs flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl border border-slate-200 max-w-sm w-full p-5 shadow-xl">
+      <div class="flex items-center justify-between mb-3">
+        <h3 class="text-base font-bold text-slate-900">Rename Group</h3>
+        <button id="btn-close-rename-group" type="button" class="p-1 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100">
+          <i data-lucide="x" class="w-5 h-5"></i>
+        </button>
+      </div>
+      <p class="text-xs text-slate-500 mb-3">Rename this combo-box group. All items inside stay untouched.</p>
+      <input id="rename-group-input" type="text" placeholder="Enter new group name..." class="w-full px-3 py-2 text-sm rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-violet-500 mb-4" />
+      <div class="flex items-center justify-end gap-2">
+        <button id="btn-cancel-rename-group" type="button" class="px-3.5 py-2 rounded-xl border border-slate-200 text-xs font-semibold text-slate-600 hover:bg-slate-50 transition">Cancel</button>
+        <button id="btn-confirm-rename-group" type="button" class="px-4 py-2 rounded-xl bg-violet-600 text-white text-xs font-semibold hover:bg-violet-700 transition">Save Name</button>
+      </div>
+    </div>
+  </div>
+
   <!-- Task Details & Notes Modal -->
   <div id="task-notes-modal" class="hidden fixed inset-0 z-50 bg-slate-900/45 backdrop-blur-xs flex items-center justify-center p-4">
     <div class="bg-white rounded-2xl border border-slate-200 max-w-md w-full p-5 shadow-xl">
@@ -2170,9 +2188,14 @@
                   <span class="text-sm font-bold text-violet-950 truncate">${escapeHtml(grp.name)}</span>
                   <span class="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-white text-violet-700 border border-violet-200 shrink-0">${gItems.length} item${gItems.length === 1 ? '' : 's'}</span>
                 </div>
-                <button type="button" data-delete-group="${escapeHtml(grp.id)}" data-group-scope="home" class="p-1.5 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 transition shrink-0" title="Remove group (items stay safe)">
-                  <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
-                </button>
+                <div class="flex items-center gap-0.5 shrink-0">
+                  <button type="button" data-rename-group="${escapeHtml(grp.id)}" data-group-scope="home" data-group-name="${escapeHtml(grp.name)}" class="p-1.5 rounded-lg text-slate-400 hover:text-violet-700 hover:bg-violet-100 transition shrink-0" title="Rename group">
+                    <i data-lucide="pencil" class="w-3.5 h-3.5"></i>
+                  </button>
+                  <button type="button" data-delete-group="${escapeHtml(grp.id)}" data-group-scope="home" class="p-1.5 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 transition shrink-0" title="Remove group (items stay safe)">
+                    <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
+                  </button>
+                </div>
               </div>
               <select data-group-select="${escapeHtml(grp.id)}" data-group-scope="home" class="w-full px-3 py-2 text-xs sm:text-sm font-medium rounded-xl border border-violet-200 bg-white text-slate-800 focus:outline-none focus:ring-2 focus:ring-violet-500">
                 <option value="">-- Select from ${escapeHtml(grp.name)} (${gItems.length}) --</option>
@@ -3119,9 +3142,14 @@
                 <span class="text-sm font-bold text-violet-950 truncate">${escapeHtml(grp.name)}</span>
                 <span class="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-white text-violet-700 border border-violet-200 shrink-0">${gItems.length} item${gItems.length === 1 ? '' : 's'}</span>
               </div>
-              <button type="button" data-delete-group="${escapeHtml(grp.id)}" data-group-scope="${type}" class="p-1.5 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 transition shrink-0" title="Remove group (items stay safe)">
-                <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
-              </button>
+              <div class="flex items-center gap-0.5 shrink-0">
+                <button type="button" data-rename-group="${escapeHtml(grp.id)}" data-group-scope="${type}" data-group-name="${escapeHtml(grp.name)}" class="p-1.5 rounded-lg text-slate-400 hover:text-violet-700 hover:bg-violet-100 transition shrink-0" title="Rename group">
+                  <i data-lucide="pencil" class="w-3.5 h-3.5"></i>
+                </button>
+                <button type="button" data-delete-group="${escapeHtml(grp.id)}" data-group-scope="${type}" class="p-1.5 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 transition shrink-0" title="Remove group (items stay safe)">
+                  <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
+                </button>
+              </div>
             </div>
             <select data-group-select="${escapeHtml(grp.id)}" data-group-scope="${type}" class="w-full px-3 py-2 text-xs sm:text-sm font-medium rounded-xl border border-violet-200 bg-white text-slate-800 focus:outline-none focus:ring-2 focus:ring-violet-500">
               <option value="">-- Select from ${escapeHtml(grp.name)} (${gItems.length}) --</option>
@@ -4372,6 +4400,54 @@
       }
     });
 
+    let pendingRenameGroupScope = null;
+    let pendingRenameGroupId = null;
+
+    function openRenameGroupModal(scope, grpId, currentName) {
+      pendingRenameGroupScope = scope;
+      pendingRenameGroupId = grpId;
+      const m = document.getElementById('rename-group-modal');
+      const inp = document.getElementById('rename-group-input');
+      if (inp) inp.value = currentName || '';
+      if (m) m.classList.remove('hidden');
+      if (inp) setTimeout(() => { inp.focus(); inp.select(); }, 50);
+    }
+
+    function closeRenameGroupModal() {
+      const m = document.getElementById('rename-group-modal');
+      if (m) m.classList.add('hidden');
+      pendingRenameGroupScope = null;
+      pendingRenameGroupId = null;
+    }
+
+    function commitRenameGroup() {
+      const inp = document.getElementById('rename-group-input');
+      const newName = inp ? inp.value.trim() : '';
+      if (!newName || !pendingRenameGroupScope || !pendingRenameGroupId) {
+        closeRenameGroupModal();
+        return;
+      }
+      const scope = pendingRenameGroupScope;
+      const grpId = pendingRenameGroupId;
+      if (state.customGroups && Array.isArray(state.customGroups[scope])) {
+        const g = state.customGroups[scope].find(x => x.id === grpId);
+        if (g) g.name = newName;
+      }
+      saveState();
+      closeRenameGroupModal();
+      if (scope === 'home') renderDaily();
+      else renderCustomSectionList(scope);
+      if (window.lucide) window.lucide.createIcons();
+      showToast(`Group renamed to "${newName}"!`);
+    }
+
+    document.getElementById('btn-close-rename-group').addEventListener('click', closeRenameGroupModal);
+    document.getElementById('btn-cancel-rename-group').addEventListener('click', closeRenameGroupModal);
+    document.getElementById('btn-confirm-rename-group').addEventListener('click', commitRenameGroup);
+    document.getElementById('rename-group-input').addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') { e.preventDefault(); commitRenameGroup(); }
+    });
+
     let pendingGroupScope = null;
     let pendingGroupFromModal = false;
 
@@ -4430,6 +4506,11 @@
       const createGrpBtn = e.target.closest('[data-create-group]');
       if (createGrpBtn) {
         openCreateGroupModal(createGrpBtn.dataset.createGroup, false);
+        return;
+      }
+      const renGrpBtn = e.target.closest('[data-rename-group]');
+      if (renGrpBtn) {
+        openRenameGroupModal(renGrpBtn.dataset.groupScope, renGrpBtn.dataset.renameGroup, renGrpBtn.dataset.groupName || '');
         return;
       }
       const delGrpBtn = e.target.closest('[data-delete-group]');
