@@ -49,6 +49,10 @@
           <i data-lucide="cloud" class="w-4 h-4 text-slate-400"></i>
           <span id="header-drive-label">Drive Off</span>
         </button>
+        <button id="btn-header-github" type="button" class="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg text-xs font-semibold bg-white border border-slate-200 text-slate-700 hover:bg-slate-50 shadow-sm transition" title="Open GitHub page to upload updated index.html">
+          <i data-lucide="upload-cloud" class="w-4 h-4 text-slate-800"></i>
+          <span>GitHub</span>
+        </button>
         <button id="btn-open-settings" type="button" class="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg text-xs font-semibold bg-white border border-slate-200 text-slate-700 hover:bg-slate-50 shadow-sm transition" title="Manage progress &amp; backup">
           <i data-lucide="sliders-horizontal" class="w-4 h-4 text-slate-500"></i>
           <span>Manage</span>
@@ -467,6 +471,7 @@
             <button type="button" data-wellness-filter="stats" class="wellness-filter-btn px-3 py-1 rounded-lg text-xs font-semibold transition">Stats</button>
           </div>
         </div>
+        <div id="wellness-subtabs" class="flex flex-wrap gap-1.5 mb-3"></div>
         <form id="wellness-add-form" class="grid grid-cols-1 sm:grid-cols-12 gap-2 mb-4 pb-4 border-b border-slate-100">
           <input id="wellness-task-title" type="text" placeholder="Add wellness practice (e.g., 20 min Surya Namaskar)..." class="sm:col-span-4 px-3 py-2 text-sm rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-emerald-500" required />
           <select id="wellness-task-cat" class="sm:col-span-3 px-3 py-2 text-sm rounded-xl border border-slate-200 bg-white focus:outline-none focus:ring-2 focus:ring-emerald-500">
@@ -493,7 +498,7 @@
         <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 mb-4">
           <div>
             <h2 class="text-lg font-bold text-slate-900">Study &amp; Tuition</h2>
-            <p class="text-xs text-slate-500 mt-0.5">Track daily lessons, homework, study duration &amp; subject-wise progress for Jan.</p>
+            <p class="text-xs text-slate-500 mt-0.5">Track daily lessons, homework, study duration &amp; subject-wise progress.</p>
           </div>
           <div class="inline-flex flex-wrap p-1 bg-slate-100 rounded-xl self-start sm:self-auto gap-0.5">
             <button type="button" data-study-filter="all" class="study-filter-btn px-3 py-1 rounded-lg text-xs font-semibold transition">All</button>
@@ -503,6 +508,7 @@
             <button type="button" data-study-filter="stats" class="study-filter-btn px-3 py-1 rounded-lg text-xs font-semibold transition">Stats</button>
           </div>
         </div>
+        <div id="study-subtabs" class="flex flex-wrap gap-1.5 mb-3"></div>
         <form id="study-add-form" class="grid grid-cols-1 sm:grid-cols-12 gap-2 mb-4 pb-4 border-b border-slate-100">
           <input id="study-task-title" type="text" placeholder="Topic / homework (e.g., Chapter 4 fractions)..." class="sm:col-span-3 px-3 py-2 text-sm rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-emerald-500" required />
           <select id="study-task-cat" class="sm:col-span-2 px-2.5 py-2 text-sm rounded-xl border border-slate-200 bg-white focus:outline-none focus:ring-2 focus:ring-emerald-500">
@@ -584,6 +590,31 @@
       <div class="flex items-center justify-end gap-2">
         <button id="btn-cancel-subtab-modal" type="button" class="px-3.5 py-2 rounded-xl border border-slate-200 text-xs font-semibold text-slate-600 hover:bg-slate-50 transition">Cancel</button>
         <button id="btn-confirm-subtab-modal" type="button" class="px-4 py-2 rounded-xl bg-sky-600 text-white text-xs font-semibold hover:bg-sky-700 transition">Add</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Rename / Edit Category / Sub-tab Modal -->
+  <div id="rename-subtab-modal" class="hidden fixed inset-0 z-50 bg-slate-900/45 backdrop-blur-xs flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl border border-slate-200 max-w-sm w-full p-5 shadow-xl">
+      <div class="flex items-center justify-between mb-3">
+        <h3 class="text-base font-bold text-slate-900">Rename Category / Tab</h3>
+        <button id="btn-close-rename-subtab" type="button" class="p-1 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100">
+          <i data-lucide="x" class="w-5 h-5"></i>
+        </button>
+      </div>
+      <p class="text-xs text-slate-500 mb-3">All items &amp; history inside automatically move to the new name — saved privately in your browser &amp; Google Drive.</p>
+      <div class="mb-3">
+        <label for="rename-subtab-select" class="block text-[11px] font-semibold text-slate-600 mb-1">Choose Category / Tab</label>
+        <select id="rename-subtab-select" class="w-full px-3 py-2 text-sm rounded-xl border border-slate-200 bg-white focus:outline-none focus:ring-2 focus:ring-amber-500"></select>
+      </div>
+      <div class="mb-4">
+        <label for="rename-subtab-input" class="block text-[11px] font-semibold text-slate-600 mb-1">New Name</label>
+        <input id="rename-subtab-input" type="text" placeholder="Enter new name..." class="w-full px-3 py-2 text-sm rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-amber-500" />
+      </div>
+      <div class="flex items-center justify-end gap-2">
+        <button id="btn-cancel-rename-subtab" type="button" class="px-3.5 py-2 rounded-xl border border-slate-200 text-xs font-semibold text-slate-600 hover:bg-slate-50 transition">Cancel</button>
+        <button id="btn-confirm-rename-subtab" type="button" class="px-4 py-2 rounded-xl bg-amber-600 text-white text-xs font-semibold hover:bg-amber-700 transition">Save Name</button>
       </div>
     </div>
   </div>
@@ -696,6 +727,10 @@
             <input id="gdrive-auto-toggle" type="checkbox" class="rounded border-slate-300 text-sky-600 focus:ring-sky-500" />
             <span>Auto-sync changes to your Google Drive folder</span>
           </label>
+          <div class="pt-1 border-t border-sky-200/70">
+            <label for="github-upload-url-input" class="block text-[11px] font-medium text-slate-600 mb-0.5">GitHub Upload Page URL (for header button)</label>
+            <input id="github-upload-url-input" type="url" placeholder="https://github.com/username/repo/upload/main" class="w-full px-2.5 py-1.5 text-xs rounded-lg border border-slate-200 bg-white focus:outline-none focus:ring-2 focus:ring-slate-500 font-mono" />
+          </div>
         </div>
         <div class="grid grid-cols-2 gap-2">
           <button id="btn-gdrive-connect" type="button" class="col-span-2 inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-lg bg-sky-600 text-white text-xs font-semibold hover:bg-sky-700 transition">
@@ -2658,11 +2693,14 @@
       document.getElementById('section-shopping').classList.toggle('hidden', activeMode !== 'shopping');
     }
 
+    const WELLNESS_SUBTABS = ['All', 'Yoga', 'Meditation', 'Walking Exercise', 'Pranayama', 'Affirmation', 'Yoga Nidra', 'Other Wellness'];
+    const STUDY_SUBTABS = ['All', 'EVS', 'Maths', 'English', 'Hindi', 'Malayalam', 'Computer', 'Other'];
+
     const SECTION_CFG = {
       office: { tasksKey: 'officeTasks', histKey: 'officeHistory', filterKey: 'officeFilter', filterAttr: 'officeFilter', hasSubtabs: true, subtabKey: 'officeSubtab', subtabField: 'cat', subtabs: OFFICE_SUBTABS, subtabElId: 'office-subtabs', subtabAsSelect: true },
       vehicle: { tasksKey: 'vehicleTasks', histKey: 'vehicleHistory', filterKey: 'vehicleFilter', filterAttr: 'vehicleFilter', hasSubtabs: true, subtabKey: 'vehicleSubtab', subtabField: 'vehicle', subtabs: VEHICLE_SUBTABS, subtabElId: 'vehicle-subtabs' },
-      wellness: { tasksKey: 'wellnessTasks', histKey: 'wellnessHistory', filterKey: 'wellnessFilter', filterAttr: 'wellnessFilter' },
-      study: { tasksKey: 'studyTasks', histKey: 'studyHistory', filterKey: 'studyFilter', filterAttr: 'studyFilter', hasMins: true },
+      wellness: { tasksKey: 'wellnessTasks', histKey: 'wellnessHistory', filterKey: 'wellnessFilter', filterAttr: 'wellnessFilter', hasSubtabs: true, subtabKey: 'wellnessSubtab', subtabField: 'cat', subtabs: WELLNESS_SUBTABS, subtabElId: 'wellness-subtabs' },
+      study: { tasksKey: 'studyTasks', histKey: 'studyHistory', filterKey: 'studyFilter', filterAttr: 'studyFilter', hasSubtabs: true, subtabKey: 'studySubtab', subtabField: 'cat', subtabs: STUDY_SUBTABS, subtabElId: 'study-subtabs', hasMins: true },
       shopping: { tasksKey: 'shoppingTasks', histKey: 'shoppingHistory', filterKey: 'shoppingFilter', filterAttr: 'shoppingFilter', hasSubtabs: true, subtabKey: 'shoppingCat', subtabField: 'cat', subtabs: SHOPPING_CATS, subtabElId: 'shopping-subtabs' }
     };
 
@@ -2678,7 +2716,7 @@
       const sel = document.getElementById('office-task-cat');
       if (!sel) return;
       const curVal = sel.value;
-      const opts = OFFICE_SUBTABS.filter(v => v !== 'All');
+      const opts = getEffectiveSubtabs('office').filter(v => v !== 'All');
       sel.innerHTML = opts.map(opt => `<option value="${escapeHtml(opt)}">${escapeHtml(opt)}</option>`).join('');
       if (state.officeSubtab && state.officeSubtab !== 'All' && opts.includes(state.officeSubtab)) {
         sel.value = state.officeSubtab;
@@ -2690,8 +2728,9 @@
     function getEffectiveSubtabs(type) {
       const cfg = SECTION_CFG[type];
       if (!cfg || !cfg.hasSubtabs) return [];
-      const base = cfg.subtabs || [];
-      const extra = (state.customSubtabs && Array.isArray(state.customSubtabs[type])) ? state.customSubtabs[type] : [];
+      const renameMap = (state.renamedSubtabs && state.renamedSubtabs[type]) || {};
+      const base = (cfg.subtabs || []).map(s => renameMap[s] || s);
+      const extra = ((state.customSubtabs && Array.isArray(state.customSubtabs[type])) ? state.customSubtabs[type] : []).map(s => renameMap[s] || s);
       const seen = new Set();
       const out = [];
       [...base, ...extra].forEach(s => {
@@ -2703,7 +2742,11 @@
 
     function syncSectionSubtabDropdowns(type) {
       const opts = getEffectiveSubtabs(type).filter(s => s !== 'All');
-      const selId = type === 'vehicle' ? 'vehicle-task-vehicle' : (type === 'office' ? 'office-task-cat' : (type === 'shopping' ? 'shopping-task-cat' : ''));
+      const selId = type === 'vehicle' ? 'vehicle-task-vehicle'
+        : (type === 'office' ? 'office-task-cat'
+        : (type === 'shopping' ? 'shopping-task-cat'
+        : (type === 'wellness' ? 'wellness-task-cat'
+        : (type === 'study' ? 'study-task-cat' : ''))));
       if (!selId) return;
       const sel = document.getElementById(selId);
       if (!sel) return;
@@ -2769,6 +2812,7 @@
           </select>
           <button type="button" data-${type}-subtab="All" class="px-3 py-2 rounded-xl text-xs font-semibold border transition shrink-0 ${activeVal === 'All' ? 'bg-emerald-600 text-white border-emerald-600 shadow-xs' : 'bg-white text-slate-600 border-slate-200 hover:bg-slate-50'}">All (${totalPending})</button>
           <button type="button" data-add-subtab="${type}" class="px-2.5 py-2 rounded-xl text-xs font-semibold border border-sky-200 bg-sky-50 text-sky-700 hover:bg-sky-100 transition shrink-0">+ Add</button>
+          <button type="button" data-edit-subtab="${type}" class="px-2.5 py-2 rounded-xl text-xs font-semibold border border-amber-200 bg-amber-50 text-amber-800 hover:bg-amber-100 transition shrink-0">Edit</button>
         `;
         syncSectionSubtabDropdowns(type);
         return;
@@ -2780,7 +2824,7 @@
           : allItems.filter(it => (it[field] || '') === val && !it.done).length;
         const isActive = activeVal === val;
         return `<button type="button" data-${type}-subtab="${escapeHtml(val)}" class="px-2.5 py-1.5 rounded-lg text-xs font-semibold transition border ${isActive ? 'bg-emerald-600 text-white border-emerald-600 shadow-xs' : 'bg-white text-slate-600 border-slate-200 hover:bg-slate-50'}">${escapeHtml(val)}${count > 0 ? ` <span class="ml-0.5 opacity-80">(${count})</span>` : ''}</button>`;
-      }).join('') + `<button type="button" data-add-subtab="${type}" class="px-2.5 py-1.5 rounded-lg text-xs font-semibold border border-sky-200 bg-sky-50 text-sky-700 hover:bg-sky-100 transition">+ Add</button>`;
+      }).join('') + `<button type="button" data-add-subtab="${type}" class="px-2.5 py-1.5 rounded-lg text-xs font-semibold border border-sky-200 bg-sky-50 text-sky-700 hover:bg-sky-100 transition">+ Add</button><button type="button" data-edit-subtab="${type}" class="px-2.5 py-1.5 rounded-lg text-xs font-semibold border border-amber-200 bg-amber-50 text-amber-800 hover:bg-amber-100 transition">Edit</button>`;
       syncSectionSubtabDropdowns(type);
     }
 
@@ -4230,10 +4274,101 @@
     document.getElementById('subtab-name-input').addEventListener('keydown', (e) => {
       if (e.key === 'Enter') { e.preventDefault(); commitAddSubtab(); }
     });
+    let pendingRenameScope = null;
+    function openRenameSubtabModal(scope) {
+      pendingRenameScope = scope;
+      const cfg = SECTION_CFG[scope];
+      if (!cfg) return;
+      const opts = getEffectiveSubtabs(scope).filter(s => s !== 'All');
+      const sel = document.getElementById('rename-subtab-select');
+      const inp = document.getElementById('rename-subtab-input');
+      if (sel) {
+        sel.innerHTML = opts.map(o => `<option value="${escapeHtml(o)}">${escapeHtml(o)}</option>`).join('');
+        const activeVal = state[cfg.subtabKey];
+        sel.value = (activeVal && activeVal !== 'All' && opts.includes(activeVal)) ? activeVal : (opts[0] || '');
+      }
+      if (inp && sel) inp.value = sel.value || '';
+      const m = document.getElementById('rename-subtab-modal');
+      if (m) m.classList.remove('hidden');
+      if (inp) setTimeout(() => { inp.focus(); inp.select(); }, 50);
+    }
+    function closeRenameSubtabModal() {
+      const m = document.getElementById('rename-subtab-modal');
+      if (m) m.classList.add('hidden');
+      pendingRenameScope = null;
+    }
+    function commitRenameSubtab() {
+      const scope = pendingRenameScope;
+      const cfg = SECTION_CFG[scope];
+      const sel = document.getElementById('rename-subtab-select');
+      const inp = document.getElementById('rename-subtab-input');
+      const oldName = sel ? sel.value : '';
+      const newName = inp ? inp.value.trim() : '';
+      if (!scope || !cfg || !oldName || !newName || oldName === newName) {
+        closeRenameSubtabModal();
+        return;
+      }
+      // Update rename map (so built-in names persist cleanly across reloads & Drive sync)
+      if (!state.renamedSubtabs) state.renamedSubtabs = {};
+      if (!state.renamedSubtabs[scope]) state.renamedSubtabs[scope] = {};
+      const rMap = state.renamedSubtabs[scope];
+      let mapped = false;
+      Object.keys(rMap).forEach(k => {
+        if (rMap[k] === oldName) { rMap[k] = newName; mapped = true; }
+      });
+      if ((cfg.subtabs || []).includes(oldName)) {
+        rMap[oldName] = newName;
+        mapped = true;
+      }
+      if (state.customSubtabs && Array.isArray(state.customSubtabs[scope])) {
+        state.customSubtabs[scope] = state.customSubtabs[scope].map(s => s === oldName ? newName : s);
+      }
+      if (!mapped) rMap[oldName] = newName;
+
+      // Migrate all existing tasks, history, Today entries & active subtab!
+      const field = cfg.subtabField;
+      (state[cfg.tasksKey] || []).forEach(it => {
+        if (it[field] === oldName) it[field] = newName;
+      });
+      (state[cfg.histKey] || []).forEach(h => {
+        if (h[field] === oldName) h[field] = newName;
+      });
+      if (Array.isArray(state.todayItems)) {
+        state.todayItems.forEach(entry => {
+          if (entry.section === scope) {
+            if (field === 'vehicle' && entry.subtab === oldName) entry.subtab = newName;
+            if (field === 'cat' && entry.cat === oldName) entry.cat = newName;
+          }
+        });
+      }
+      if (state[cfg.subtabKey] === oldName) state[cfg.subtabKey] = newName;
+      saveState();
+      closeRenameSubtabModal();
+      renderCustomSectionList(scope);
+      syncSectionSubtabDropdowns(scope);
+      if (window.lucide) window.lucide.createIcons();
+      showToast(`Renamed "${oldName}" → "${newName}"!`);
+    }
+    document.getElementById('rename-subtab-select').addEventListener('change', (e) => {
+      const inp = document.getElementById('rename-subtab-input');
+      if (inp) inp.value = e.target.value || '';
+    });
+    document.getElementById('btn-close-rename-subtab').addEventListener('click', closeRenameSubtabModal);
+    document.getElementById('btn-cancel-rename-subtab').addEventListener('click', closeRenameSubtabModal);
+    document.getElementById('btn-confirm-rename-subtab').addEventListener('click', commitRenameSubtab);
+    document.getElementById('rename-subtab-input').addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') { e.preventDefault(); commitRenameSubtab(); }
+    });
+
     document.addEventListener('click', (e) => {
       const addSubBtn = e.target.closest('[data-add-subtab]');
       if (addSubBtn) {
         openAddSubtabModal(addSubBtn.dataset.addSubtab);
+        return;
+      }
+      const editSubBtn = e.target.closest('[data-edit-subtab]');
+      if (editSubBtn) {
+        openRenameSubtabModal(editSubBtn.dataset.editSubtab);
       }
     });
 
@@ -4633,6 +4768,10 @@
       const moved = { ...(remote.moved || {}), ...(local.moved || {}) };
 
       // Merge notes map (keep non-empty local notes, pull in missing remote notes)
+      const renamedSubtabs = { ...(remote.renamedSubtabs || {}) };
+      Object.keys(local.renamedSubtabs || {}).forEach(k => {
+        renamedSubtabs[k] = { ...(renamedSubtabs[k] || {}), ...(local.renamedSubtabs[k] || {}) };
+      });
       const customSubtabs = { ...(remote.customSubtabs || {}) };
       Object.keys(local.customSubtabs || {}).forEach(k => {
         customSubtabs[k] = Array.from(new Set([...(customSubtabs[k] || []), ...(local.customSubtabs[k] || [])]));
@@ -4690,6 +4829,8 @@
         ...local,
         checked,
         moved,
+        githubUploadUrl: local.githubUploadUrl || remote.githubUploadUrl || '',
+        renamedSubtabs,
         customSubtabs,
         customGroups,
         taskGroupMap,
@@ -4892,6 +5033,33 @@ ${jsonBody}
     document.getElementById('btn-gdrive-sync-now').addEventListener('click', () => syncToGoogleDrive(false));
     document.getElementById('btn-gdrive-restore').addEventListener('click', () => restoreFromGoogleDrive());
     hydrateGdriveInputs();
+
+    const ghBtn = document.getElementById('btn-header-github');
+    const ghUrlInput = document.getElementById('github-upload-url-input');
+    if (ghUrlInput) {
+      ghUrlInput.value = state.githubUploadUrl || '';
+      ghUrlInput.addEventListener('change', (e) => {
+        state.githubUploadUrl = e.target.value.trim();
+        saveState();
+        showToast('GitHub upload link saved!');
+      });
+    }
+    if (ghBtn) {
+      ghBtn.addEventListener('click', () => {
+        const url = (state.githubUploadUrl || '').trim();
+        if (url && /^https?:\/\//i.test(url)) {
+          window.open(url, '_blank', 'noopener,noreferrer');
+        } else {
+          const m = document.getElementById('manage-modal');
+          if (m) m.classList.remove('hidden');
+          if (ghUrlInput) {
+            ghUrlInput.value = state.githubUploadUrl || '';
+            setTimeout(() => ghUrlInput.focus(), 80);
+          }
+          showToast('Paste your GitHub upload URL in Manage once!');
+        }
+      });
+    }
 
     document.getElementById('btn-open-settings').addEventListener('click', () => {
       hydrateGdriveInputs();
