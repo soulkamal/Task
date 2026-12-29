@@ -4435,7 +4435,7 @@
       }
       saveState();
       closeRenameGroupModal();
-      if (scope === 'home') renderDaily();
+      if (scope === 'home') renderDailyView();
       else renderCustomSectionList(scope);
       if (window.lucide) window.lucide.createIcons();
       showToast(`Group renamed to "${newName}"!`);
@@ -4489,7 +4489,7 @@
       const targetScope = pendingGroupScope;
       saveState();
       closeCreateGroupModal();
-      if (targetScope === 'home') renderDaily();
+      if (targetScope === 'home') renderDailyView();
       else renderCustomSectionList(targetScope);
       if (window.lucide) window.lucide.createIcons();
       showToast(`Group "${name}" created!`);
@@ -4533,7 +4533,7 @@
         }
         if (state.selectedGroupItem) delete state.selectedGroupItem[grpId];
         saveState();
-        if (scope === 'home') renderDaily();
+        if (scope === 'home') renderDailyView();
         else renderCustomSectionList(scope);
         if (window.lucide) window.lucide.createIcons();
         showToast('Group removed. Items moved back to list.');
@@ -4553,7 +4553,7 @@
       if (!state.selectedGroupItem) state.selectedGroupItem = {};
       state.selectedGroupItem[grpId] = grpSel.value || '';
       saveState();
-      if (scope === 'home') renderDaily();
+      if (scope === 'home') renderDailyView();
       else renderCustomSectionList(scope);
       if (window.lucide) window.lucide.createIcons();
     });
@@ -4573,7 +4573,7 @@
       } else {
         state.homeDailyFilter = key;
         saveState();
-        renderDaily();
+        renderDailyView();
       }
       if (window.lucide) window.lucide.createIcons();
     });
