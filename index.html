@@ -258,6 +258,7 @@
       <div id="ai-key-bar" class="hidden px-3 py-2 bg-slate-50 border-b border-slate-200 flex items-center gap-2">
         <input id="ai-api-key-input" type="password" placeholder="Optional Gemini API key (saved locally)" class="flex-1 px-2.5 py-1.5 text-xs rounded-lg border border-slate-200 bg-white font-mono" />
         <button id="btn-save-ai-key" type="button" class="px-2.5 py-1.5 rounded-lg bg-emerald-600 text-white text-xs font-semibold">Save</button>
+        <button id="btn-test-ai-key" type="button" class="px-2.5 py-1.5 rounded-lg border border-emerald-200 bg-white text-emerald-700 text-xs font-semibold hover:bg-emerald-50">Test</button>
       </div>
       <div class="px-3 py-2 bg-emerald-50/60 border-b border-emerald-100 flex gap-1.5 overflow-x-auto no-scrollbar">
         <button type="button" data-ai-chip="How to clean kitchen counters fast?" class="px-2.5 py-1 rounded-full bg-white border border-emerald-200 text-[11px] font-medium text-emerald-800 whitespace-nowrap shrink-0">Kitchen</button>
@@ -476,9 +477,17 @@
 
       const notesMap = raw.taskNotes || {};
       const prioMap = raw.taskPriority || {};
+      const createdMap = raw.taskCreatedDate || {};
       const ovMap = raw.taskTitleOverrides || {};
-      const todaySet = new Set((raw.todayItems || []).map(x => x.id));
+      const todayEntries = Array.isArray(raw.todayItems)
+        ? raw.todayItems
+        : Object.values(raw.todayItems && typeof raw.todayItems === 'object' ? raw.todayItems : {});
+      const todaySet = new Set(todayEntries.map(x => x && x.id).filter(Boolean));
       const hiddenHome = raw.hiddenHomeTasks || {};
+      const homeDoneDates = {};
+      Object.entries(raw.historyByDate || {}).forEach(([dt, arr]) => {
+        (arr || []).forEach(h => { if (h && h.id && !homeDoneDates[h.id]) homeDoneDates[h.id] = dt; });
+      });
 
       // Clear starter seeds before importing real legacy data
       s.items = [];
@@ -531,8 +540,9 @@
             title: ovMap[it.id] || it.title || 'Task',
             priority: prioMap[it.id] || 'Normal',
             done: !!(raw.checked && raw.checked[it.id]),
-            doneDate: (raw.checked && raw.checked[it.id]) ? today : '',
-            createdDate: today, mins: Number(it.mins) || 15,
+            doneDate: (raw.checked && raw.checked[it.id]) ? (homeDoneDates[it.id] || today) : '',
+            createdDate: createdMap[it.id] || homeDoneDates[it.id] || today,
+            mins: Number(it.mins) || 15,
             today: todaySet.has(it.id),
             notes: notesMap[it.id] || ''
           });
@@ -557,20 +567,22 @@
         });
       });
 
-      // Migrate 5 custom sections
+      // Migrate 5 custom sections (applying renamedSubtabs consistently)
       const secDefs = [
-        { tab: officeTab, tasks: raw.officeTasks, hist: raw.officeHistory, subField: 'cat' },
-        { tab: vehTab, tasks: raw.vehicleTasks, hist: raw.vehicleHistory, subField: 'vehicle' },
-        { tab: welTab, tasks: raw.wellnessTasks, hist: raw.wellnessHistory, subField: 'cat' },
-        { tab: stuTab, tasks: raw.studyTasks, hist: raw.studyHistory, subField: 'cat' },
-        { tab: shpTab, tasks: raw.shoppingTasks, hist: raw.shoppingHistory, subField: 'cat' }
+        { scope: 'office', tab: officeTab, tasks: raw.officeTasks, hist: raw.officeHistory, subField: 'cat' },
+        { scope: 'vehicle', tab: vehTab, tasks: raw.vehicleTasks, hist: raw.vehicleHistory, subField: 'vehicle' },
+        { scope: 'wellness', tab: welTab, tasks: raw.wellnessTasks, hist: raw.wellnessHistory, subField: 'cat' },
+        { scope: 'study', tab: stuTab, tasks: raw.studyTasks, hist: raw.studyHistory, subField: 'cat' },
+        { scope: 'shopping', tab: shpTab, tasks: raw.shoppingTasks, hist: raw.shoppingHistory, subField: 'cat' }
       ];
-      secDefs.forEach(({ tab, tasks, hist, subField }) => {
+      secDefs.forEach(({ scope, tab, tasks, hist, subField }) => {
+        const rMap = renamed[scope] || {};
         (tasks || []).forEach(it => {
           if (!it) return;
-          const subName = it[subField] || it.cat || 'General';
+          const rawSub = it[subField] || it.cat || 'General';
+          const subName = rMap[rawSub] || rawSub;
           const sub = ensureSub(tab, subName);
-          const nest = (subField === 'vehicle' && it.cat && it.cat !== subName) ? ensureNested(sub, it.cat) : null;
+          const nest = (subField === 'vehicle' && it.cat && it.cat !== rawSub && it.cat !== subName) ? ensureNested(sub, it.cat) : null;
           s.items.push({
             id: it.id || uid('item'),
             tabId: tab.id, subId: sub.id, nestedId: nest ? nest.id : '',
@@ -579,7 +591,7 @@
             priority: prioMap[it.id] || 'Normal',
             done: !!it.done,
             doneDate: it.doneDate || '',
-            createdDate: it.createdDate || it.doneDate || today,
+            createdDate: it.createdDate || createdMap[it.id] || it.doneDate || today,
             mins: Number(it.mins) || 0,
             today: todaySet.has(it.id),
             notes: notesMap[it.id] || it.details || it.note || ''
@@ -587,9 +599,10 @@
         });
         (hist || []).forEach(h => {
           if (!h) return;
-          const subName = h[subField] || h.cat || 'General';
+          const rawSub = h[subField] || h.cat || 'General';
+          const subName = rMap[rawSub] || rawSub;
           const sub = ensureSub(tab, subName);
-          const nest = (subField === 'vehicle' && h.cat && h.cat !== subName) ? ensureNested(sub, h.cat) : null;
+          const nest = (subField === 'vehicle' && h.cat && h.cat !== rawSub && h.cat !== subName) ? ensureNested(sub, h.cat) : null;
           s.history.push({
             id: h.id || uid('hist'),
             itemId: h.taskId || h.id || '',
@@ -602,6 +615,28 @@
             notes: h.details || h.note || notesMap[h.taskId] || ''
           });
         });
+      });
+
+      // Preserve any Today items that came from default Home Reset tasks (not present in customTasks)
+      const existingItemIds = new Set(s.items.map(x => x.id));
+      todayEntries.forEach(ti => {
+        if (!ti || !ti.id || existingItemIds.has(ti.id)) return;
+        const tab = scopeToTab[ti.section] || homeTab;
+        const sub = ensureSub(tab, ti.subtab || ti.cat || 'General');
+        s.items.push({
+          id: ti.id,
+          tabId: tab.id, subId: sub.id, nestedId: '',
+          groupId: (raw.taskGroupMap && raw.taskGroupMap[ti.id]) || '',
+          title: ovMap[ti.id] || ti.title || 'Task',
+          priority: prioMap[ti.id] || 'Normal',
+          done: !!(raw.checked && raw.checked[ti.id]),
+          doneDate: (raw.checked && raw.checked[ti.id]) ? (homeDoneDates[ti.id] || today) : '',
+          createdDate: createdMap[ti.id] || ti.addedDate || today,
+          mins: 0,
+          today: true,
+          notes: notesMap[ti.id] || ''
+        });
+        existingItemIds.add(ti.id);
       });
 
       // Migrate settings
@@ -2079,6 +2114,11 @@
     }
 
     document.getElementById('btn-gdrive-connect').addEventListener('click', async () => {
+      const cidInput = document.getElementById('gdrive-client-id').value.trim();
+      const fidInput = document.getElementById('gdrive-folder-id').value.trim();
+      if (cidInput) state.settings.gdriveClientId = cidInput;
+      if (fidInput) state.settings.gdriveFolderId = fidInput;
+      saveState(true);
       const cid = state.settings.gdriveClientId;
       const fid = state.settings.gdriveFolderId;
       if (!cid || !fid) { showToast('Enter both Folder ID and OAuth Client ID.'); return; }
@@ -2140,8 +2180,11 @@
       if (!file) return;
       const r = new FileReader();
       r.onload = () => {
-        try { applyImportedObject(JSON.parse(r.result)); }
-        catch (err) { showToast('Could not parse JSON.'); }
+        let parsed;
+        try { parsed = JSON.parse(r.result); }
+        catch (err) { showToast('Could not parse JSON.'); return; }
+        try { applyImportedObject(parsed); }
+        catch (err) { console.error('Restore error:', err); showToast('Restore failed: ' + (err.message || 'unknown error')); }
       };
       r.readAsText(file);
       e.target.value = '';
@@ -2155,8 +2198,11 @@
     document.getElementById('btn-restore-text').addEventListener('click', () => {
       const txt = document.getElementById('paste-backup-text').value.trim();
       if (!txt) return;
-      try { applyImportedObject(JSON.parse(txt)); }
-      catch (e) { showToast('Invalid JSON text.'); }
+      let parsed;
+      try { parsed = JSON.parse(txt); }
+      catch (e) { showToast('Invalid JSON text.'); return; }
+      try { applyImportedObject(parsed); }
+      catch (e) { console.error('Restore error:', e); showToast('Restore failed: ' + (e.message || 'unknown error')); }
     });
     document.getElementById('btn-reset-all').addEventListener('click', () => {
       openConfirmModal('Reset All Data?', 'This clears all local tabs, items, history, and settings. Export a backup first if needed.', () => {
@@ -2201,22 +2247,46 @@
       box.appendChild(div);
       box.scrollTop = box.scrollHeight;
     }
+    async function callGeminiApi(apiKey, promptText) {
+      const models = ['gemini-3.5-flash-lite', 'gemini-3.8-flash', 'gemini-2.5-flash-lite'];
+      let lastErr = '';
+      for (const model of models) {
+        const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${encodeURIComponent(apiKey)}`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ contents: [{ parts: [{ text: promptText }] }] })
+        });
+        if (res.ok) {
+          const data = await res.json();
+          const reply = data?.candidates?.[0]?.content?.parts?.[0]?.text;
+          if (reply) return { ok: true, model, text: reply.trim() };
+          lastErr = `Empty response from ${model}`;
+        } else {
+          let detail = '';
+          try {
+            const errJson = await res.json();
+            detail = errJson?.error?.message || '';
+          } catch (e) {}
+          lastErr = `HTTP ${res.status} (${model})${detail ? ': ' + detail : ''}`;
+          if (res.status !== 404) break; // Don't retry other models on bad key / quota errors
+        }
+      }
+      return { ok: false, error: lastErr || 'Unknown API error' };
+    }
+
     async function askAi(q) {
       addAiMsg('user', q);
       const apiKey = (state.settings.geminiApiKey || '').trim();
       if (apiKey) {
         try {
-          const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash:generateContent?key=${encodeURIComponent(apiKey)}`, {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ contents: [{ parts: [{ text: `You are a concise, practical home cleaning & task planning assistant. Answer clearly in 2-4 sentences: ${q}` }] }] })
-          });
-          if (res.ok) {
-            const data = await res.json();
-            const reply = data?.candidates?.[0]?.content?.parts?.[0]?.text;
-            if (reply) { addAiMsg('bot', reply.trim()); return; }
-          }
-        } catch (e) { /* fallback to offline KB */ }
+          const out = await callGeminiApi(apiKey, `You are a concise, practical home cleaning & task planning assistant. Reply in the same language as the user in 2-4 sentences: ${q}`);
+          if (out.ok) { addAiMsg('bot', out.text); return; }
+          addAiMsg('bot', `API error — ${out.error}`);
+          return;
+        } catch (e) {
+          addAiMsg('bot', `Network error while contacting Gemini API: ${e.message || 'Check internet connection'}`);
+          return;
+        }
       }
       const lower = q.toLowerCase();
       const hit = OFFLINE_KB.find(k => k.keys.some(w => lower.includes(w)));
@@ -2240,6 +2310,20 @@
       state.settings.geminiApiKey = document.getElementById('ai-api-key-input').value.trim();
       saveState(true);
       showToast('API key saved locally.');
+    });
+    document.getElementById('btn-test-ai-key').addEventListener('click', async () => {
+      const k = document.getElementById('ai-api-key-input').value.trim();
+      if (!k) { showToast('Paste your API key first.'); return; }
+      state.settings.geminiApiKey = k;
+      saveState(true);
+      addAiMsg('user', 'Testing API key...');
+      try {
+        const out = await callGeminiApi(k, 'Reply with only: API OK');
+        if (out.ok) addAiMsg('bot', `Working! (${out.model}) — ${out.text}`);
+        else addAiMsg('bot', `Not working — ${out.error}`);
+      } catch (e) {
+        addAiMsg('bot', `Network error: ${e.message || 'Check internet'}`);
+      }
     });
     document.getElementById('ai-form').addEventListener('submit', (e) => {
       e.preventDefault();
