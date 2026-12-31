@@ -1,4 +1,4 @@
-const CACHE_NAME = 'task-planner-offline-v1';
+const CACHE_NAME = 'task-planner-offline-v2';
 const APP_ASSETS = [
   './',
   './index.html'
@@ -39,8 +39,10 @@ self.addEventListener('fetch', (event) => {
     event.respondWith(
       fetch(req)
         .then((res) => {
-          const clone = res.clone();
-          caches.open(CACHE_NAME).then((cache) => cache.put(req, clone)).catch(() => {});
+          if (res && res.ok) {
+            const clone = res.clone();
+            caches.open(CACHE_NAME).then((cache) => cache.put(req, clone)).catch(() => {});
+          }
           return res;
         })
         .catch(() => caches.match(req).then((r) => r || caches.match('./index.html')))
@@ -48,7 +50,7 @@ self.addEventListener('fetch', (event) => {
     return;
   }
 
-  // Cache-first for CDN libraries (Tailwind, Lucide, Chart.js, Fonts) so offline never freezes
+  // Cache-first for CDN libraries (Tailwind, Lucide, Chart.js, Fonts) — only cache valid responses!
   if (
     url.hostname.includes('cdn.tailwindcss.com') ||
     url.hostname.includes('unpkg.com') ||
@@ -60,10 +62,12 @@ self.addEventListener('fetch', (event) => {
       caches.match(req).then((cached) => {
         if (cached) return cached;
         return fetch(req).then((res) => {
-          const clone = res.clone();
-          caches.open(CACHE_NAME).then((cache) => cache.put(req, clone)).catch(() => {});
+          if (res && (res.ok || res.type === 'opaque')) {
+            const clone = res.clone();
+            caches.open(CACHE_NAME).then((cache) => cache.put(req, clone)).catch(() => {});
+          }
           return res;
-        }).catch(() => new Response('', { status: 200 }));
+        });
       })
     );
   }
