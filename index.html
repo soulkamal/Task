@@ -31,7 +31,7 @@
         <div class="min-w-0">
           <div class="flex items-center gap-2 min-w-0">
             <h1 class="text-lg sm:text-xl font-extrabold text-slate-900 tracking-tight truncate">Task &amp; Habit Planner</h1>
-            <span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-100 text-amber-800 border border-amber-300 shrink-0" title="App version codename">Watermelon</span>
+            <span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-rose-100 text-rose-800 border border-rose-300 shrink-0" title="App version codename">Strawberry</span>
           </div>
           <p class="text-[11px] text-slate-500 font-medium">3-level unified planner &bull; Private Drive Sync</p>
         </div>
@@ -1329,43 +1329,79 @@
         if (!byTab.has(key)) byTab.set(key, []);
         byTab.get(key).push(it);
       });
-      return `<div class="space-y-4">` + Array.from(byTab.entries()).map(([tabName, list]) => `
-        <div class="space-y-2">
-          <div class="flex items-center justify-between px-1">
-            <h3 class="text-xs font-extrabold uppercase tracking-wider text-slate-600">${escapeHtml(tabName)}</h3>
-            <span class="text-[11px] font-semibold text-slate-400">${list.length} item${list.length === 1 ? '' : 's'}</span>
-          </div>
-          <div class="space-y-2">
-            ${list.map(it => {
-              const pal = TRACK_COLORS[it.trackColor] || TRACK_COLORS.violet;
-              const bc = getBreadcrumb(it.tabId, it.subId, it.nestedId);
-              const warn = isTrackerWarning(it);
-              const count = Number(it.trackCount) || 0;
-              return `
-                <div role="button" tabindex="0" data-track-log="${escapeHtml(it.id)}" class="flex items-center justify-between gap-3 px-4 py-4 rounded-2xl bg-slate-900 border ${pal.border} shadow-md cursor-pointer select-none active:scale-[0.98] transition hover:brightness-110">
-                  <div class="min-w-0 flex-1">
-                    <div class="text-sm sm:text-base font-bold ${pal.title} truncate">${escapeHtml(it.title)}</div>
-                    <div class="flex flex-wrap items-center gap-1.5 mt-1">
-                      <span class="text-[11px] font-semibold tracking-wide ${pal.sub}">${escapeHtml(formatDaysAgo(it))}</span>
-                      <span class="px-1.5 py-0.5 rounded-md text-[10px] font-bold border ${pal.badge}">&times;${count}</span>
-                      ${bc.subName ? `<span class="px-1.5 py-0.5 rounded-md text-[10px] font-medium bg-slate-800 text-slate-300 border border-slate-700">${escapeHtml(bc.subName)}</span>` : ''}
-                      ${bc.nestedName ? `<span class="px-1.5 py-0.5 rounded-md text-[10px] font-medium bg-slate-800 text-slate-300 border border-slate-700">${escapeHtml(bc.nestedName)}</span>` : ''}
-                    </div>
-                  </div>
-                  <div class="flex items-center gap-2 shrink-0">
-                    <button type="button" data-edit-item="${escapeHtml(it.id)}" class="p-2 rounded-xl text-slate-400 hover:text-white hover:bg-slate-800 transition" title="Edit / Notes / Color">
-                      <i data-lucide="file-text" class="w-4 h-4"></i>
-                    </button>
-                    <div class="w-11 h-11 rounded-xl flex items-center justify-center ${warn ? 'bg-amber-500/20 text-amber-300 border border-amber-400/50' : `${pal.btn} bg-slate-800 border border-slate-700`}">
-                      <i data-lucide="${warn ? 'alert-triangle' : 'rotate-cw'}" class="w-6 h-6"></i>
-                    </div>
-                  </div>
-                </div>
-              `;
-            }).join('')}
+      const collapsed = (state.ui && state.ui.collapsedTrackerTabs) || {};
+      const tabNames = Array.from(byTab.keys());
+      const allCollapsed = tabNames.length > 0 && tabNames.every(n => !!collapsed[n]);
+      const anyCollapsed = tabNames.some(n => !!collapsed[n]);
+
+      const controlsHtml = `
+        <div class="flex items-center justify-between gap-2 px-1">
+          <span class="text-[11px] font-bold text-slate-500">${tabNames.length} categor${tabNames.length === 1 ? 'y' : 'ies'}</span>
+          <div class="flex items-center gap-1.5 shrink-0">
+            <button type="button" data-tracker-expand-all="1" class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-[11px] font-bold border transition whitespace-nowrap ${!anyCollapsed ? 'bg-slate-100 text-slate-400 border-slate-200 cursor-default' : 'bg-white text-slate-700 border-slate-300 hover:bg-slate-50'}">
+              <i data-lucide="chevrons-down" class="w-3.5 h-3.5"></i>
+              <span>Expand All</span>
+            </button>
+            <button type="button" data-tracker-collapse-all="1" class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-[11px] font-bold border transition whitespace-nowrap ${allCollapsed ? 'bg-slate-100 text-slate-400 border-slate-200 cursor-default' : 'bg-white text-slate-700 border-slate-300 hover:bg-slate-50'}">
+              <i data-lucide="chevrons-up" class="w-3.5 h-3.5"></i>
+              <span>Collapse All</span>
+            </button>
           </div>
         </div>
-      `).join('') + `</div>`;
+      `;
+
+      const sectionsHtml = Array.from(byTab.entries()).map(([tabName, list]) => {
+        const isClosed = !!collapsed[tabName];
+        return `
+          <div class="rounded-2xl border border-slate-200/90 bg-white overflow-hidden shadow-xs">
+            <button type="button" data-tracker-toggle-tab="${escapeHtml(tabName)}" class="w-full flex items-center justify-between gap-2 px-3.5 py-2.5 bg-slate-50 hover:bg-slate-100 transition text-left">
+              <div class="flex items-center gap-2 min-w-0">
+                <i data-lucide="${isClosed ? 'chevron-right' : 'chevron-down'}" class="w-4 h-4 text-slate-500 shrink-0"></i>
+                <h3 class="text-xs font-extrabold uppercase tracking-wider text-slate-700 truncate">${escapeHtml(tabName)}</h3>
+              </div>
+              <span class="px-2 py-0.5 rounded-full bg-slate-200/80 text-slate-700 text-[11px] font-bold whitespace-nowrap shrink-0">${list.length} item${list.length === 1 ? '' : 's'}</span>
+            </button>
+            ${isClosed ? '' : `
+              <div class="p-2.5 space-y-2 bg-white">
+                ${list.map(it => {
+                  const pal = TRACK_COLORS[it.trackColor] || TRACK_COLORS.violet;
+                  const bc = getBreadcrumb(it.tabId, it.subId, it.nestedId);
+                  const warn = isTrackerWarning(it);
+                  const days = getDaysSince(it.lastTrackedDate);
+                  const count = Number(it.trackCount) || 0;
+                  let daysClass = 'bg-slate-800 text-slate-200 border-slate-600';
+                  if (days === 0) daysClass = 'bg-emerald-500/20 text-emerald-200 border-emerald-400/50';
+                  else if (warn) daysClass = 'bg-amber-500/25 text-amber-200 border-amber-400/60';
+                  else if (days !== null && days >= 1) daysClass = 'bg-white/15 text-white border-white/30';
+                  return `
+                    <div role="button" tabindex="0" data-track-log="${escapeHtml(it.id)}" class="flex items-center justify-between gap-3 px-4 py-3.5 rounded-2xl bg-slate-900 border ${pal.border} shadow-md cursor-pointer select-none active:scale-[0.98] transition hover:brightness-110">
+                      <div class="min-w-0 flex-1">
+                        <div class="text-sm sm:text-base font-bold ${pal.title} truncate">${escapeHtml(it.title)}</div>
+                        <div class="flex flex-wrap items-center gap-1.5 mt-1.5">
+                          <span class="px-2 py-0.5 rounded-md text-xs font-extrabold tracking-wide border ${daysClass}">${escapeHtml(formatDaysAgo(it))}</span>
+                          <span class="px-1.5 py-0.5 rounded-md text-[10px] font-bold border ${pal.badge}">&times;${count}</span>
+                          ${bc.subName ? `<span class="px-1.5 py-0.5 rounded-md text-[10px] font-medium bg-slate-800 text-slate-300 border border-slate-700">${escapeHtml(bc.subName)}</span>` : ''}
+                          ${bc.nestedName ? `<span class="px-1.5 py-0.5 rounded-md text-[10px] font-medium bg-slate-800 text-slate-300 border border-slate-700">${escapeHtml(bc.nestedName)}</span>` : ''}
+                        </div>
+                      </div>
+                      <div class="flex items-center gap-2 shrink-0">
+                        <button type="button" data-edit-item="${escapeHtml(it.id)}" class="p-2 rounded-xl text-slate-400 hover:text-white hover:bg-slate-800 transition" title="Edit / Notes / Color">
+                          <i data-lucide="file-text" class="w-4 h-4"></i>
+                        </button>
+                        <div class="w-11 h-11 rounded-xl flex items-center justify-center ${warn ? 'bg-amber-500/20 text-amber-300 border border-amber-400/50' : `${pal.btn} bg-slate-800 border border-slate-700`}">
+                          <i data-lucide="${warn ? 'alert-triangle' : 'rotate-cw'}" class="w-6 h-6"></i>
+                        </div>
+                      </div>
+                    </div>
+                  `;
+                }).join('')}
+              </div>
+            `}
+          </div>
+        `;
+      }).join('');
+
+      return `<div class="space-y-3">${controlsHtml}${sectionsHtml}</div>`;
     }
 
     function renderItemsView() {
@@ -2026,9 +2062,32 @@
 
       // Main tab select (restores last visited Sub-tab & Nested Sub-tab!)
       const tabBtn = e.target.closest('[data-select-tab]');
+      // Tracker section expand/collapse
+      const trkToggle = e.target.closest('[data-tracker-toggle-tab]');
+      if (trkToggle) {
+        const name = trkToggle.dataset.trackerToggleTab;
+        if (!state.ui.collapsedTrackerTabs) state.ui.collapsedTrackerTabs = {};
+        if (state.ui.collapsedTrackerTabs[name]) delete state.ui.collapsedTrackerTabs[name];
+        else state.ui.collapsedTrackerTabs[name] = true;
+        saveState(); render(); return;
+      }
+      if (e.target.closest('[data-tracker-expand-all]')) {
+        state.ui.collapsedTrackerTabs = {};
+        saveState(); render(); return;
+      }
+      if (e.target.closest('[data-tracker-collapse-all]')) {
+        const map = {};
+        state.items.filter(x => x.trackSince).forEach(it => {
+          const t = findTab(it.tabId);
+          map[t ? t.name : 'Other'] = true;
+        });
+        state.ui.collapsedTrackerTabs = map;
+        saveState(); render(); return;
+      }
+
       // Tracker one-tap +1 occurrence / reset to TODAY
       const trkBtn = e.target.closest('[data-track-log]');
-      if (trkBtn) {
+      if (trkBtn && !e.target.closest('[data-edit-item]')) {
         e.stopPropagation();
         const it = state.items.find(x => x.id === trkBtn.dataset.trackLog);
         if (!it) return;
