@@ -4,9 +4,9 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Unified Task & Habit Planner</title>
-  <script src="https://cdn.tailwindcss.com"></script>
-  <script src="https://unpkg.com/lucide@latest"></script>
-  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.4/dist/chart.umd.min.js"></script>
+  <script src="https://cdn.tailwindcss.com" defer></script>
+  <script src="https://unpkg.com/lucide@latest" defer></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.4/dist/chart.umd.min.js" defer></script>
   <style>
     @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap');
     body { font-family: 'Inter', system-ui, -apple-system, sans-serif; background: #f8fafc; color: #0f172a; }
@@ -15,6 +15,8 @@
     .heatmap-cell { width: 12px; height: 12px; border-radius: 3px; transition: transform 0.1s ease; cursor: pointer; }
     .heatmap-cell:hover { transform: scale(1.25); outline: 2px solid #0f172a; z-index: 2; position: relative; }
     .chart-box { position: relative; height: 220px; width: 100%; }
+    .hidden { display: none !important; }
+    button { cursor: pointer; }
   </style>
 </head>
 <body class="min-h-screen antialiased">
@@ -62,14 +64,21 @@
     <main id="main-content" class="space-y-3"></main>
   </div>
 
-  <!-- Floating Active Timer Banner (Positioned cleanly above AI FAB on mobile) -->
-  <div id="active-timer-banner" class="hidden fixed bottom-20 left-4 right-4 z-50 sm:right-auto sm:bottom-5 sm:left-5 sm:max-w-sm bg-slate-900 text-white rounded-2xl shadow-xl border border-slate-700 px-3.5 py-2.5 flex items-center gap-3">
-    <span class="w-2.5 h-2.5 rounded-full bg-emerald-400 animate-pulse shrink-0"></span>
-    <div class="min-w-0 flex-1">
-      <div id="active-timer-title" class="text-xs font-semibold truncate">Running task...</div>
-      <div id="active-timer-elapsed" class="text-sm font-mono font-bold text-emerald-400">00:00</div>
+  <!-- Floating Active Timer Banner (1 timer or compact combo box for multiple timers) -->
+  <div id="active-timer-banner" class="hidden fixed bottom-20 left-4 right-4 z-50 sm:right-auto sm:bottom-5 sm:left-5 sm:max-w-md bg-slate-900 text-white rounded-2xl shadow-xl border border-slate-700 px-3.5 py-2.5 space-y-2">
+    <div class="flex items-center gap-2.5">
+      <span class="w-2.5 h-2.5 rounded-full bg-emerald-400 animate-pulse shrink-0"></span>
+      <div class="min-w-0 flex-1">
+        <div class="flex items-center gap-1.5">
+          <div id="active-timer-title" class="text-xs font-semibold truncate">Running task...</div>
+          <span id="active-timer-count" class="hidden px-1.5 py-0.5 rounded-full text-[10px] font-bold bg-emerald-500/20 text-emerald-300 border border-emerald-500/40 shrink-0">0 active</span>
+        </div>
+        <div id="active-timer-elapsed" class="text-sm font-mono font-bold text-emerald-400">00:00</div>
+      </div>
+      <button id="btn-banner-stop-timer" type="button" class="px-3 py-1.5 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-bold shrink-0 transition">Stop</button>
+      <button id="btn-banner-stop-all" type="button" class="hidden px-2.5 py-1.5 rounded-xl bg-slate-700 hover:bg-slate-600 text-white text-[11px] font-semibold shrink-0 transition" title="Stop all running timers">All</button>
     </div>
-    <button id="btn-banner-stop-timer" type="button" class="px-3 py-1.5 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-bold shrink-0 transition">Stop</button>
+    <select id="active-timer-select" class="hidden w-full px-2.5 py-1.5 rounded-xl bg-slate-800 text-white text-xs font-medium border border-slate-600 focus:outline-none focus:ring-2 focus:ring-emerald-400"></select>
   </div>
 
   <!-- Floating AI Assistant Button -->
@@ -417,6 +426,7 @@
           { id: 'seed-4', tabId: 'tab-wellness', subId: 'sub-wel-0', nestedId: '', groupId: '', title: '20 min stretching & breathing', priority: 'Important', done: false, doneDate: '', createdDate: today, mins: 20, today: false, notes: '' }
         ],
         history: [],
+        activeTimers: [],
         activeTimer: null,
         ui: {
           activeTabId: 'tab-home',
@@ -656,6 +666,10 @@
           if (parsed && parsed.schemaVersion === 2 && Array.isArray(parsed.tabs)) {
             if (!parsed.ui) parsed.ui = createDefaultState().ui;
             if (!parsed.settings) parsed.settings = createDefaultState().settings;
+            if (!Array.isArray(parsed.activeTimers)) {
+              parsed.activeTimers = parsed.activeTimer ? [parsed.activeTimer] : [];
+            }
+            parsed.activeTimer = null;
             return parsed;
           }
         }
@@ -680,7 +694,7 @@
       try {
         localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
       } catch (e) { showToast('Storage full — export a backup!'); }
-      if (!skipSync && state.settings.gdriveAutoSync && state.settings.gdriveClientId && gdriveAccessToken) {
+      if (!skipSync && navigator.onLine && state.settings.gdriveAutoSync && state.settings.gdriveClientId && gdriveAccessToken) {
         clearTimeout(syncDebounce);
         syncDebounce = setTimeout(() => syncDriveNow(true), 2000);
       }
@@ -726,7 +740,11 @@
         groups: mergeById(local.groups, remote.groups),
         items: mergeById(local.items, remote.items),
         history: mergeById(local.history, remote.history).sort((a, b) => String(b.date || '').localeCompare(String(a.date || ''))),
-        activeTimer: local.activeTimer || remote.activeTimer || null,
+        activeTimers: mergeById(
+          (Array.isArray(local.activeTimers) ? local.activeTimers : (local.activeTimer ? [local.activeTimer] : [])).map(t => ({ ...t, id: t.itemId })),
+          (Array.isArray(remote.activeTimers) ? remote.activeTimers : (remote.activeTimer ? [remote.activeTimer] : [])).map(t => ({ ...t, id: t.itemId }))
+        ).map(({ id, ...rest }) => rest),
+        activeTimer: null,
         ui: local.ui,
         settings: { ...(remote.settings || {}), ...(local.settings || {}) }
       };
@@ -783,26 +801,80 @@
     }
 
     // =========================================================================
-    // LIVE ITEM TIMER (Date.now()-persisted)
+    // LIVE MULTI-ITEM TIMERS (Date.now()-persisted + Combo-Box Banner)
     // =========================================================================
     let timerInterval = null;
+    let selectedBannerTimerId = '';
+
+    function getActiveTimers() {
+      if (!Array.isArray(state.activeTimers)) {
+        state.activeTimers = state.activeTimer ? [state.activeTimer] : [];
+        state.activeTimer = null;
+      }
+      return state.activeTimers;
+    }
+
+    function findActiveTimer(itemId) {
+      return getActiveTimers().find(t => t.itemId === itemId) || null;
+    }
+
     function ensureTimerLoop() {
       const banner = document.getElementById('active-timer-banner');
-      if (!state.activeTimer) {
+      const timers = getActiveTimers();
+      if (timers.length === 0) {
+        selectedBannerTimerId = '';
         if (banner) banner.classList.add('hidden');
         if (timerInterval) { clearInterval(timerInterval); timerInterval = null; }
         return;
       }
+      if (!timers.some(t => t.itemId === selectedBannerTimerId)) {
+        selectedBannerTimerId = timers[0].itemId;
+      }
       if (banner) banner.classList.remove('hidden');
+
       const updateTick = () => {
-        if (!state.activeTimer) return;
-        const sec = Math.floor((Date.now() - state.activeTimer.startedAt) / 1000);
+        const list = getActiveTimers();
+        if (list.length === 0) return;
+        const active = list.find(t => t.itemId === selectedBannerTimerId) || list[0];
+        selectedBannerTimerId = active.itemId;
+        const sec = Math.floor((Date.now() - active.startedAt) / 1000);
         const titleEl = document.getElementById('active-timer-title');
         const elapEl = document.getElementById('active-timer-elapsed');
-        if (titleEl) titleEl.textContent = state.activeTimer.title || 'Running...';
+        const countEl = document.getElementById('active-timer-count');
+        const stopAllBtn = document.getElementById('btn-banner-stop-all');
+        const selEl = document.getElementById('active-timer-select');
+
+        if (titleEl) titleEl.textContent = active.title || 'Running...';
         if (elapEl) elapEl.textContent = formatClock(sec);
-        document.querySelectorAll(`[data-live-elapsed="${state.activeTimer.itemId}"]`).forEach(el => {
-          el.textContent = formatClock(sec);
+        if (countEl) {
+          countEl.textContent = `${list.length} active`;
+          countEl.classList.toggle('hidden', list.length < 2);
+        }
+        if (stopAllBtn) stopAllBtn.classList.toggle('hidden', list.length < 2);
+        if (selEl) {
+          if (list.length >= 2) {
+            selEl.classList.remove('hidden');
+            // Rebuild options only if list changed, otherwise just update live labels
+            const idsKey = list.map(x => x.itemId).join('|');
+            if (selEl.dataset.idsKey !== idsKey) {
+              selEl.innerHTML = list.map(x => `<option value="${escapeHtml(x.itemId)}"></option>`).join('');
+              selEl.dataset.idsKey = idsKey;
+            }
+            list.forEach((x, idx) => {
+              const xSec = Math.floor((Date.now() - x.startedAt) / 1000);
+              const opt = selEl.options[idx];
+              if (opt) opt.textContent = `${x.title} — ${formatClock(xSec)}`;
+            });
+            if (selEl.value !== selectedBannerTimerId) selEl.value = selectedBannerTimerId;
+          } else {
+            selEl.classList.add('hidden');
+          }
+        }
+        list.forEach(t => {
+          const tSec = Math.floor((Date.now() - t.startedAt) / 1000);
+          document.querySelectorAll(`[data-live-elapsed="${t.itemId}"]`).forEach(el => {
+            el.textContent = formatClock(tSec);
+          });
         });
       };
       updateTick();
@@ -810,23 +882,32 @@
     }
 
     function startItemTimer(itemId) {
-      if (state.activeTimer && state.activeTimer.itemId === itemId) return;
-      if (state.activeTimer) stopItemTimer(true);
+      const timers = getActiveTimers();
+      if (timers.some(t => t.itemId === itemId)) {
+        selectedBannerTimerId = itemId;
+        ensureTimerLoop();
+        return;
+      }
       const it = state.items.find(x => x.id === itemId);
       if (!it) return;
-      state.activeTimer = {
+      timers.unshift({
         itemId: it.id, startedAt: Date.now(),
         title: it.title, tabId: it.tabId, subId: it.subId, nestedId: it.nestedId
-      };
+      });
+      selectedBannerTimerId = it.id;
       saveState();
       ensureTimerLoop();
       render();
-      showToast(`Timer started: ${it.title}`);
+      showToast(`Timer started (${timers.length} active): ${it.title}`);
     }
 
-    function stopItemTimer(silent = false) {
-      if (!state.activeTimer) return;
-      const t = state.activeTimer;
+    function stopItemTimer(itemId = null, silent = false) {
+      const timers = getActiveTimers();
+      if (timers.length === 0) return;
+      const targetId = itemId || selectedBannerTimerId || timers[0].itemId;
+      const idx = timers.findIndex(t => t.itemId === targetId);
+      if (idx < 0) return;
+      const t = timers.splice(idx, 1)[0];
       const sec = Math.max(1, Math.round((Date.now() - t.startedAt) / 1000));
       const it = state.items.find(x => x.id === t.itemId);
       const bc = getBreadcrumb(t.tabId, t.subId, t.nestedId);
@@ -841,13 +922,24 @@
         mins: Math.max(1, Math.round(sec / 60)),
         notes: it ? (it.notes || '') : ''
       });
-      state.activeTimer = null;
+      if (selectedBannerTimerId === targetId) {
+        selectedBannerTimerId = timers[0] ? timers[0].itemId : '';
+      }
       saveState();
       ensureTimerLoop();
       if (!silent) {
         render();
-        showToast(`Logged ${formatDuration(sec)} to History!`);
+        showToast(`Stopped & logged ${formatDuration(sec)} to History!`);
       }
+    }
+
+    function stopAllTimers() {
+      const timers = getActiveTimers();
+      const count = timers.length;
+      if (count === 0) return;
+      while (timers.length > 0) stopItemTimer(timers[0].itemId, true);
+      render();
+      showToast(`Stopped ${count} timer(s) & logged to History!`);
     }
 
     // =========================================================================
@@ -1015,8 +1107,9 @@
 
     function renderItemCard(item) {
       const bc = getBreadcrumb(item.tabId, item.subId, item.nestedId);
-      const isRunning = state.activeTimer && state.activeTimer.itemId === item.id;
-      const elapsed = isRunning ? Math.floor((Date.now() - state.activeTimer.startedAt) / 1000) : 0;
+      const runningTimer = findActiveTimer(item.id);
+      const isRunning = !!runningTimer;
+      const elapsed = isRunning ? Math.floor((Date.now() - runningTimer.startedAt) / 1000) : 0;
       const hasNote = !!(item.notes && item.notes.trim());
       return `
         <div class="flex flex-col gap-2 p-3.5 rounded-xl border ${item.done ? 'bg-emerald-50/50 border-emerald-200/80' : 'bg-white border-slate-200 hover:border-slate-300'} transition shadow-xs">
@@ -1041,7 +1134,7 @@
           <div class="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-slate-100 pl-9">
             <div class="flex items-center gap-2">
               ${isRunning ? `
-                <button type="button" data-timer-stop="1" class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-rose-600 text-white text-xs font-bold hover:bg-rose-700 transition">
+                <button type="button" data-timer-stop="${escapeHtml(item.id)}" class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-rose-600 text-white text-xs font-bold hover:bg-rose-700 transition">
                   <i data-lucide="square" class="w-3 h-3"></i><span>Stop</span>
                   <span data-live-elapsed="${escapeHtml(item.id)}" class="font-mono">${formatClock(elapsed)}</span>
                 </button>
@@ -1641,8 +1734,9 @@
           if (newTab && (newTab !== it.tabId || newSub !== it.subId || newNest !== it.nestedId)) {
             it.tabId = newTab; it.subId = newSub; it.nestedId = newNest; it.groupId = '';
           }
-          if (state.activeTimer && state.activeTimer.itemId === it.id && title) {
-            state.activeTimer.title = title;
+          if (title) {
+            const rt = findActiveTimer(it.id);
+            if (rt) rt.title = title;
           }
           state.history.forEach(h => {
             if (h.itemId === it.id) {
@@ -1678,7 +1772,12 @@
       state.ui.filter = 'all';
       saveState(); render();
     });
-    document.getElementById('btn-banner-stop-timer').addEventListener('click', () => stopItemTimer(false));
+    document.getElementById('btn-banner-stop-timer').addEventListener('click', () => stopItemTimer(selectedBannerTimerId, false));
+    document.getElementById('btn-banner-stop-all').addEventListener('click', () => stopAllTimers());
+    document.getElementById('active-timer-select').addEventListener('change', (e) => {
+      selectedBannerTimerId = e.target.value;
+      ensureTimerLoop();
+    });
 
     document.addEventListener('click', (e) => {
       // Main tab select
@@ -1734,7 +1833,7 @@
       const ts = e.target.closest('[data-timer-start]');
       if (ts) { e.stopPropagation(); startItemTimer(ts.dataset.timerStart); return; }
       const tp = e.target.closest('[data-timer-stop]');
-      if (tp) { e.stopPropagation(); stopItemTimer(false); return; }
+      if (tp) { e.stopPropagation(); stopItemTimer(tp.dataset.timerStop, false); return; }
 
       // Item checkbox toggle
       const chk = e.target.closest('[data-toggle-done]');
@@ -1799,7 +1898,7 @@
           state.history.forEach(h => { if (h.itemId === it.id && !h.notes) h.notes = it.notes; });
         }
         state.items = state.items.filter(x => x.id !== dl.dataset.delItem);
-        if (state.activeTimer && state.activeTimer.itemId === dl.dataset.delItem) state.activeTimer = null;
+        state.activeTimers = getActiveTimers().filter(t => t.itemId !== dl.dataset.delItem);
         saveState(); render();
         showToast('Item deleted (history notes kept).');
         return;
@@ -1974,7 +2073,7 @@
       const lbl = document.getElementById('header-drive-label');
       const badge = document.getElementById('gdrive-badge');
       const connected = !!(gdriveAccessToken && state.settings.gdriveFolderId);
-      if (lbl) lbl.textContent = connected ? 'Drive Synced' : 'Drive Off';
+      if (lbl) lbl.textContent = !navigator.onLine ? 'Offline' : (connected ? 'Drive Synced' : 'Drive Off');
       if (badge) {
         badge.textContent = connected ? 'Connected' : 'Not connected';
         badge.className = connected
@@ -2045,6 +2144,10 @@
 
     async function restoreFromDrive(silent = false) {
       const msg = document.getElementById('gdrive-msg');
+      if (!navigator.onLine) {
+        if (!silent) showToast('You are offline. Reconnect to restore from Drive.');
+        return null;
+      }
       if (!gdriveAccessToken || !state.settings.gdriveFolderId) {
         if (!silent) showToast('Connect Drive & set Folder ID first.');
         return null;
@@ -2074,6 +2177,10 @@
 
     async function syncDriveNow(silent = false) {
       const msg = document.getElementById('gdrive-msg');
+      if (!navigator.onLine) {
+        if (!silent) showToast('You are offline. Changes saved locally.');
+        return;
+      }
       if (!gdriveAccessToken || !state.settings.gdriveFolderId) {
         if (!silent) showToast('Connect Drive & set Folder ID first.');
         return;
@@ -2347,6 +2454,26 @@
       rec.start();
       showToast('Listening...');
     });
+
+    // Online / offline status updates
+    window.addEventListener('online', () => {
+      updateDriveHeaderUI();
+      showToast('Back online!');
+      if (state.settings.gdriveAutoSync && state.settings.gdriveClientId && gdriveAccessToken) {
+        syncDriveNow(true);
+      }
+    });
+    window.addEventListener('offline', () => {
+      updateDriveHeaderUI();
+      showToast('Offline mode — changes save locally.');
+    });
+
+    // Register Service Worker for full offline support on GitHub Pages
+    if ('serviceWorker' in navigator && /^https?:$/i.test(location.protocol)) {
+      window.addEventListener('load', () => {
+        navigator.serviceWorker.register('./sw.js').catch(() => {});
+      });
+    }
 
     // Boot
     render();
