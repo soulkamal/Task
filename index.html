@@ -31,7 +31,7 @@
         <div class="min-w-0">
           <div class="flex items-center gap-2 min-w-0">
             <h1 class="text-lg sm:text-xl font-extrabold text-slate-900 tracking-tight truncate">Task &amp; Habit Planner</h1>
-            <span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-rose-100 text-rose-800 border border-rose-300 shrink-0" title="App version codename">Strawberry</span>
+            <span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-lime-100 text-lime-800 border border-lime-300 shrink-0" title="App version codename">Kiwi</span>
           </div>
           <p class="text-[11px] text-slate-500 font-medium">3-level unified planner &bull; Private Drive Sync</p>
         </div>
@@ -1305,17 +1305,32 @@
       `;
     }
 
-    function renderTrackerView() {
+    let liveTrackerSearch = '';
+    let liveItemSearch = '';
+
+    function renderTrackerResultsHtml() {
       const f = state.ui.filter || 'all';
+      const q = liveTrackerSearch.trim().toLowerCase();
       const tracked = state.items.filter(x => {
         if (!x.trackSince) return false;
         if (f === 'pending' && x.done) return false;
         if (f === 'done' && !x.done) return false;
         if (f === 'due' && (x.done || !x.dueDate)) return false;
         if (f === 'overdue' && getDueStatus(x) !== 'overdue') return false;
+        if (q) {
+          const bc = getBreadcrumb(x.tabId, x.subId, x.nestedId);
+          const hay = [x.title, x.notes, bc.tabName, bc.subName, bc.nestedName].join(' ').toLowerCase();
+          if (!hay.includes(q)) return false;
+        }
         return true;
       });
       if (tracked.length === 0) {
+        if (q) {
+          return `<div class="bg-white rounded-2xl border border-dashed border-slate-300 p-6 text-center space-y-1.5">
+            <div class="text-sm font-bold text-slate-800">No tracked items match &ldquo;${escapeHtml(liveTrackerSearch.trim())}&rdquo;</div>
+            <p class="text-xs text-slate-500">Try a different keyword or tap &times; to clear the search.</p>
+          </div>`;
+        }
         return `<div class="bg-white rounded-2xl border border-dashed border-slate-300 p-8 text-center space-y-2">
           <div class="text-sm font-bold text-slate-800">No tracked habits yet</div>
           <p class="text-xs text-slate-500">Open any item's Edit / Notes icon in any Main Tab and enable <strong>Track Days Since</strong> to show it here as a one-tap banner.</p>
@@ -1331,12 +1346,12 @@
       });
       const collapsed = (state.ui && state.ui.collapsedTrackerTabs) || {};
       const tabNames = Array.from(byTab.keys());
-      const allCollapsed = tabNames.length > 0 && tabNames.every(n => !!collapsed[n]);
-      const anyCollapsed = tabNames.some(n => !!collapsed[n]);
+      const allCollapsed = !q && tabNames.length > 0 && tabNames.every(n => !!collapsed[n]);
+      const anyCollapsed = !q && tabNames.some(n => !!collapsed[n]);
 
       const controlsHtml = `
         <div class="flex items-center justify-between gap-2 px-1">
-          <span class="text-[11px] font-bold text-slate-500">${tabNames.length} categor${tabNames.length === 1 ? 'y' : 'ies'}</span>
+          <span class="text-[11px] font-bold text-slate-500">${tracked.length} item${tracked.length === 1 ? '' : 's'} &bull; ${tabNames.length} categor${tabNames.length === 1 ? 'y' : 'ies'}</span>
           <div class="flex items-center gap-1.5 shrink-0">
             <button type="button" data-tracker-expand-all="1" class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-[11px] font-bold border transition whitespace-nowrap ${!anyCollapsed ? 'bg-slate-100 text-slate-400 border-slate-200 cursor-default' : 'bg-white text-slate-700 border-slate-300 hover:bg-slate-50'}">
               <i data-lucide="chevrons-down" class="w-3.5 h-3.5"></i>
@@ -1351,7 +1366,7 @@
       `;
 
       const sectionsHtml = Array.from(byTab.entries()).map(([tabName, list]) => {
-        const isClosed = !!collapsed[tabName];
+        const isClosed = q ? false : !!collapsed[tabName];
         return `
           <div class="rounded-2xl border border-slate-200/90 bg-white overflow-hidden shadow-xs">
             <button type="button" data-tracker-toggle-tab="${escapeHtml(tabName)}" class="w-full flex items-center justify-between gap-2 px-3.5 py-2.5 bg-slate-50 hover:bg-slate-100 transition text-left">
@@ -1401,18 +1416,39 @@
         `;
       }).join('');
 
-      return `<div class="space-y-3">${controlsHtml}${sectionsHtml}</div>`;
+      return `${controlsHtml}${sectionsHtml}`;
     }
 
-    function renderItemsView() {
+    function renderTrackerView() {
+      const searchBar = `
+        <div class="relative">
+          <i data-lucide="search" class="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none"></i>
+          <input id="tracker-live-search" type="text" value="${escapeHtml(liveTrackerSearch)}" placeholder="Search tracked items (e.g. bedroom, yoga, plant)..." class="w-full pl-9 pr-9 py-2.5 text-sm rounded-2xl border border-slate-200 bg-white shadow-xs focus:outline-none focus:ring-2 focus:ring-violet-500" />
+          <button type="button" data-clear-tracker-search="1" class="${liveTrackerSearch ? '' : 'hidden'} absolute right-2 top-1/2 -translate-y-1/2 p-1 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100" title="Clear search">
+            <i data-lucide="x" class="w-4 h-4"></i>
+          </button>
+        </div>
+      `;
+      return `<div class="space-y-3">${searchBar}<div id="tracker-results-wrap" class="space-y-3">${renderTrackerResultsHtml()}</div></div>`;
+    }
+
+    function renderItemsResultsHtml() {
       const u = state.ui;
+      const q = liveItemSearch.trim().toLowerCase();
       const scoped = state.items.filter(inScope);
+      const grpById = new Map(state.groups.map(g => [g.id, g]));
       const filtered = scoped.filter(it => {
         if (u.filter === 'pending' && it.done) return false;
         if (u.filter === 'done' && !it.done) return false;
         if (u.filter === 'due' && (it.done || !it.dueDate)) return false;
         if (u.filter === 'overdue' && getDueStatus(it) !== 'overdue') return false;
         if (u.prioFilter !== 'All' && (it.priority || 'Normal') !== u.prioFilter) return false;
+        if (q) {
+          const bc = getBreadcrumb(it.tabId, it.subId, it.nestedId);
+          const g = it.groupId ? grpById.get(it.groupId) : null;
+          const hay = [it.title, it.notes, bc.tabName, bc.subName, bc.nestedName, g ? g.name : ''].join(' ').toLowerCase();
+          if (!hay.includes(q)) return false;
+        }
         return true;
       }).sort((a, b) => {
         if (u.filter === 'due' || u.filter === 'overdue') {
@@ -1427,27 +1463,8 @@
         return String(b.createdDate || '').localeCompare(String(a.createdDate || ''));
       });
 
-      const prioBar = `
-        <div class="flex flex-wrap items-center gap-1.5 mb-2">
-          <span class="text-[11px] font-semibold text-slate-500 mr-0.5">Priority:</span>
-          ${['All', ...PRIO_LIST].map(p => `<button type="button" data-prio-filter="${p}" class="px-2.5 py-1 rounded-lg text-[11px] font-semibold border transition ${u.prioFilter === p ? 'bg-slate-800 text-white border-slate-800' : 'bg-white text-slate-600 border-slate-200 hover:bg-slate-50'}">${p}</button>`).join('')}
-        </div>
-      `;
-
-      const addForm = (u.activeTabId !== 'today' && u.activeTabId !== 'tracker') ? `
-        <form id="add-item-form" class="grid grid-cols-2 sm:grid-cols-12 gap-2 mb-3 p-3 rounded-xl bg-slate-50 border border-slate-200/80">
-          <input id="add-item-title" type="text" placeholder="Add new item..." class="col-span-2 sm:col-span-5 px-3 py-2 text-sm rounded-xl border border-slate-200 bg-white focus:outline-none focus:ring-2 focus:ring-emerald-500" required />
-          <select id="add-item-prio" class="col-span-1 sm:col-span-2 px-2 py-2 text-xs font-semibold rounded-xl border border-slate-200 bg-white">
-            ${PRIO_LIST.map(p => `<option value="${p}" ${(u.prioFilter !== 'All' ? u.prioFilter : 'Normal') === p ? 'selected' : ''}>${p}</option>`).join('')}
-          </select>
-          <input id="add-item-due" type="date" class="col-span-1 sm:col-span-2 px-2 py-2 text-xs font-medium rounded-xl border border-slate-200 bg-white" title="Due date (optional)" />
-          <input id="add-item-mins" type="number" min="0" max="480" value="15" placeholder="Mins" class="col-span-1 sm:col-span-2 px-2.5 py-2 text-xs rounded-xl border border-slate-200 bg-white" title="Estimated minutes" />
-          <button type="submit" class="col-span-1 sm:col-span-1 px-3 py-2 rounded-xl bg-emerald-600 text-white text-xs font-bold hover:bg-emerald-700 transition">Add</button>
-        </form>
-      ` : '';
-
       // Collapsible Combo-Box Groups scoped to active view
-      const groupsInScope = u.activeTabId === 'today' ? [] : state.groups.filter(g => {
+      const groupsInScope = (u.activeTabId === 'today' || q) ? [] : state.groups.filter(g => {
         if (g.tabId !== u.activeTabId) return false;
         if (u.activeSubId && g.subId && g.subId !== u.activeSubId) return false;
         if (u.activeNestedId && g.nestedId && g.nestedId !== u.activeNestedId) return false;
@@ -1482,10 +1499,44 @@
 
       const ungrouped = filtered.filter(x => !x.groupId || !grpIds.has(x.groupId));
       const emptyState = (ungrouped.length === 0 && groupsHtml === '')
-        ? `<div class="rounded-xl border border-dashed border-slate-200 p-8 text-center text-sm text-slate-500">${u.activeTabId === 'today' ? 'No items focused for Today yet. Tap the Target icon on any item!' : 'No items here yet. Add one above!'}</div>`
+        ? `<div class="rounded-xl border border-dashed border-slate-200 p-8 text-center text-sm text-slate-500">${q ? `No items match &ldquo;${escapeHtml(liveItemSearch.trim())}&rdquo;. Tap &times; to clear.` : (u.activeTabId === 'today' ? 'No items focused for Today yet. Tap the Target icon on any item!' : 'No items here yet. Add one above!')}</div>`
         : '';
 
-      return `<div class="bg-white rounded-2xl border border-slate-200/90 p-3.5 sm:p-4 shadow-xs">${addForm}${prioBar}<div class="space-y-2.5">${groupsHtml}${ungrouped.map(renderItemCard).join('')}${emptyState}</div></div>`;
+      return `${groupsHtml}${ungrouped.map(renderItemCard).join('')}${emptyState}`;
+    }
+
+    function renderItemsView() {
+      const u = state.ui;
+      const prioBar = `
+        <div class="flex flex-wrap items-center gap-1.5 mb-2">
+          <span class="text-[11px] font-semibold text-slate-500 mr-0.5">Priority:</span>
+          ${['All', ...PRIO_LIST].map(p => `<button type="button" data-prio-filter="${p}" class="px-2.5 py-1 rounded-lg text-[11px] font-semibold border transition ${u.prioFilter === p ? 'bg-slate-800 text-white border-slate-800' : 'bg-white text-slate-600 border-slate-200 hover:bg-slate-50'}">${p}</button>`).join('')}
+        </div>
+      `;
+
+      const searchBar = `
+        <div class="relative mb-3">
+          <i data-lucide="search" class="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none"></i>
+          <input id="items-live-search" type="text" value="${escapeHtml(liveItemSearch)}" placeholder="Search items in this section..." class="w-full pl-9 pr-9 py-2 text-xs sm:text-sm rounded-xl border border-slate-200 bg-slate-50 focus:bg-white focus:outline-none focus:ring-2 focus:ring-emerald-500" />
+          <button type="button" data-clear-items-search="1" class="${liveItemSearch ? '' : 'hidden'} absolute right-2 top-1/2 -translate-y-1/2 p-1 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-200/70" title="Clear search">
+            <i data-lucide="x" class="w-3.5 h-3.5"></i>
+          </button>
+        </div>
+      `;
+
+      const addForm = (u.activeTabId !== 'today' && u.activeTabId !== 'tracker') ? `
+        <form id="add-item-form" class="grid grid-cols-2 sm:grid-cols-12 gap-2 mb-3 p-3 rounded-xl bg-slate-50 border border-slate-200/80">
+          <input id="add-item-title" type="text" placeholder="Add new item..." class="col-span-2 sm:col-span-5 px-3 py-2 text-sm rounded-xl border border-slate-200 bg-white focus:outline-none focus:ring-2 focus:ring-emerald-500" required />
+          <select id="add-item-prio" class="col-span-1 sm:col-span-2 px-2 py-2 text-xs font-semibold rounded-xl border border-slate-200 bg-white">
+            ${PRIO_LIST.map(p => `<option value="${p}" ${p === 'Normal' ? 'selected' : ''}>${p}</option>`).join('')}
+          </select>
+          <input id="add-item-mins" type="number" min="0" max="600" value="15" placeholder="Min" class="col-span-1 sm:col-span-2 px-2 py-2 text-xs font-semibold rounded-xl border border-slate-200 bg-white" title="Estimated minutes" />
+          <input id="add-item-due" type="date" class="col-span-1 sm:col-span-2 px-2 py-2 text-xs rounded-xl border border-slate-200 bg-white" title="Optional Due Date" />
+          <button type="submit" class="col-span-1 sm:col-span-1 px-3 py-2 rounded-xl bg-emerald-600 text-white text-xs font-bold hover:bg-emerald-700 transition">Add</button>
+        </form>
+      ` : '';
+
+      return `<div class="bg-white rounded-2xl border border-slate-200/90 p-3.5 sm:p-4 shadow-xs">${addForm}${prioBar}${searchBar}<div id="items-results-wrap" class="space-y-2.5">${renderItemsResultsHtml()}</div></div>`;
     }
 
     function renderHistoryView() {
@@ -2062,6 +2113,26 @@
 
       // Main tab select (restores last visited Sub-tab & Nested Sub-tab!)
       const tabBtn = e.target.closest('[data-select-tab]');
+      // Clear live search buttons
+      if (e.target.closest('[data-clear-tracker-search]')) {
+        liveTrackerSearch = '';
+        const inp = document.getElementById('tracker-live-search');
+        if (inp) { inp.value = ''; inp.focus(); }
+        e.target.closest('[data-clear-tracker-search]').classList.add('hidden');
+        const wrap = document.getElementById('tracker-results-wrap');
+        if (wrap) { wrap.innerHTML = renderTrackerResultsHtml(); if (window.lucide) window.lucide.createIcons(); }
+        return;
+      }
+      if (e.target.closest('[data-clear-items-search]')) {
+        liveItemSearch = '';
+        const inp = document.getElementById('items-live-search');
+        if (inp) { inp.value = ''; inp.focus(); }
+        e.target.closest('[data-clear-items-search]').classList.add('hidden');
+        const wrap = document.getElementById('items-results-wrap');
+        if (wrap) { wrap.innerHTML = renderItemsResultsHtml(); if (window.lucide) window.lucide.createIcons(); }
+        return;
+      }
+
       // Tracker section expand/collapse
       const trkToggle = e.target.closest('[data-tracker-toggle-tab]');
       if (trkToggle) {
@@ -2982,6 +3053,28 @@
         navigator.serviceWorker.register('./sw.js').then((reg) => reg.update()).catch(() => {});
       });
     }
+
+    document.addEventListener('input', (e) => {
+      if (e.target && e.target.id === 'tracker-live-search') {
+        liveTrackerSearch = e.target.value;
+        const clr = document.querySelector('[data-clear-tracker-search]');
+        if (clr) clr.classList.toggle('hidden', !liveTrackerSearch);
+        const wrap = document.getElementById('tracker-results-wrap');
+        if (wrap) {
+          wrap.innerHTML = renderTrackerResultsHtml();
+          if (window.lucide) window.lucide.createIcons();
+        }
+      } else if (e.target && e.target.id === 'items-live-search') {
+        liveItemSearch = e.target.value;
+        const clr = document.querySelector('[data-clear-items-search]');
+        if (clr) clr.classList.toggle('hidden', !liveItemSearch);
+        const wrap = document.getElementById('items-results-wrap');
+        if (wrap) {
+          wrap.innerHTML = renderItemsResultsHtml();
+          if (window.lucide) window.lucide.createIcons();
+        }
+      }
+    });
 
     // Boot
     render();
