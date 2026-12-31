@@ -31,7 +31,7 @@
         <div class="min-w-0">
           <div class="flex items-center gap-2 min-w-0">
             <h1 class="text-lg sm:text-xl font-extrabold text-slate-900 tracking-tight truncate">Task &amp; Habit Planner</h1>
-            <span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-100 text-amber-800 border border-amber-300 shrink-0" title="App version codename">Papaya</span>
+            <span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-100 text-amber-800 border border-amber-300 shrink-0" title="App version codename">Orange</span>
           </div>
           <p class="text-[11px] text-slate-500 font-medium">3-level unified planner &bull; Private Drive Sync</p>
         </div>
@@ -164,6 +164,31 @@
           <div class="flex items-center gap-2">
             <input id="item-modal-due" type="date" class="flex-1 px-2.5 py-1.5 text-xs font-medium rounded-lg border border-rose-200 bg-white" />
             <button id="btn-clear-item-due" type="button" class="px-2.5 py-1.5 rounded-lg border border-slate-200 bg-white text-[11px] font-semibold text-slate-600 hover:bg-slate-50 shrink-0">Clear</button>
+          </div>
+        </div>
+
+        <div class="p-2.5 rounded-xl bg-slate-900 text-white border border-slate-700 space-y-2">
+          <label class="inline-flex items-center gap-2 text-xs font-semibold cursor-pointer">
+            <input id="item-modal-track-since" type="checkbox" class="rounded border-slate-500 text-violet-400" />
+            <span>Track Days Since (show in Tracker tab)</span>
+          </label>
+          <div class="grid grid-cols-2 gap-2">
+            <div>
+              <label for="item-modal-track-color" class="block text-[10px] text-slate-300 mb-0.5">Banner Color</label>
+              <select id="item-modal-track-color" class="w-full px-2 py-1 text-xs rounded-lg bg-slate-800 text-white border border-slate-600">
+                <option value="violet">Violet</option>
+                <option value="emerald">Emerald</option>
+                <option value="sky">Sky Blue</option>
+                <option value="amber">Amber</option>
+                <option value="rose">Rose</option>
+                <option value="teal">Teal</option>
+                <option value="indigo">Indigo</option>
+              </select>
+            </div>
+            <div>
+              <label for="item-modal-track-warn" class="block text-[10px] text-slate-300 mb-0.5">Warn after (days, 0=off)</label>
+              <input id="item-modal-track-warn" type="number" min="0" max="3650" value="0" class="w-full px-2 py-1 text-xs rounded-lg bg-slate-800 text-white border border-slate-600" />
+            </div>
           </div>
         </div>
 
@@ -402,6 +427,38 @@
         return `<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[10px] font-medium bg-slate-100 text-slate-500 border border-slate-200">Due: ${escapeHtml(item.dueDate)}</span>`;
       }
       return `<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[10px] font-semibold bg-sky-50 text-sky-800 border border-sky-200">Due: ${escapeHtml(item.dueDate)}</span>`;
+    }
+    const TRACK_COLORS = {
+      violet:  { title: 'text-violet-300',  sub: 'text-violet-200/80',  badge: 'bg-violet-500/20 text-violet-200 border-violet-400/40',  border: 'border-violet-500/40', btn: 'hover:bg-violet-500/20 text-violet-200' },
+      emerald: { title: 'text-emerald-300', sub: 'text-emerald-200/80', badge: 'bg-emerald-500/20 text-emerald-200 border-emerald-400/40', border: 'border-emerald-500/40', btn: 'hover:bg-emerald-500/20 text-emerald-200' },
+      sky:     { title: 'text-sky-300',     sub: 'text-sky-200/80',     badge: 'bg-sky-500/20 text-sky-200 border-sky-400/40',         border: 'border-sky-500/40',     btn: 'hover:bg-sky-500/20 text-sky-200' },
+      amber:   { title: 'text-amber-300',   sub: 'text-amber-200/80',   badge: 'bg-amber-500/20 text-amber-200 border-amber-400/40',   border: 'border-amber-500/40',   btn: 'hover:bg-amber-500/20 text-amber-200' },
+      rose:    { title: 'text-rose-300',    sub: 'text-rose-200/80',    badge: 'bg-rose-500/20 text-rose-200 border-rose-400/40',     border: 'border-rose-500/40',    btn: 'hover:bg-rose-500/20 text-rose-200' },
+      teal:    { title: 'text-teal-300',    sub: 'text-teal-200/80',    badge: 'bg-teal-500/20 text-teal-200 border-teal-400/40',     border: 'border-teal-500/40',    btn: 'hover:bg-teal-500/20 text-teal-200' },
+      indigo:  { title: 'text-indigo-300',  sub: 'text-indigo-200/80',  badge: 'bg-indigo-500/20 text-indigo-200 border-indigo-400/40', border: 'border-indigo-500/40', btn: 'hover:bg-indigo-500/20 text-indigo-200' }
+    };
+    function getDaysSince(dateStr) {
+      if (!dateStr) return null;
+      const p = String(dateStr).split('-').map(Number);
+      if (p.length !== 3) return null;
+      const d = new Date(p[0], p[1] - 1, p[2]);
+      const now = new Date();
+      const todayMidnight = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+      return Math.max(0, Math.round((todayMidnight - d) / 86400000));
+    }
+    function formatDaysAgo(item) {
+      const ds = item && item.lastTrackedDate;
+      if (!ds) return 'NO OCCURRENCES';
+      const days = getDaysSince(ds);
+      if (days === 0) return 'TODAY';
+      if (days === 1) return '1 DAY AGO';
+      return `${days} DAYS AGO`;
+    }
+    function isTrackerWarning(item) {
+      const w = Number(item && item.trackWarningDays) || 0;
+      if (w <= 0) return false;
+      const days = getDaysSince(item.lastTrackedDate);
+      return days !== null && days >= w;
     }
     function prioBadgeClass(p) {
       if (p === 'Urgent') return 'bg-rose-100 text-rose-800 border-rose-300 font-bold';
@@ -838,6 +895,7 @@
     function inScope(entry) {
       const u = state.ui;
       if (u.activeTabId === 'today') return !!entry.today;
+      if (u.activeTabId === 'tracker') return !!entry.trackSince;
       if (entry.tabId !== u.activeTabId) return false;
       if (u.activeSubId && entry.subId !== u.activeSubId) return false;
       if (u.activeNestedId && entry.nestedId !== u.activeNestedId) return false;
@@ -845,7 +903,7 @@
     }
     function histInScope(h) {
       const u = state.ui;
-      if (u.activeTabId === 'today') return true;
+      if (u.activeTabId === 'today' || u.activeTabId === 'tracker') return true;
       if (h.tabId !== u.activeTabId) return false;
       if (u.activeSubId && h.subId !== u.activeSubId) return false;
       if (u.activeNestedId && h.nestedId !== u.activeNestedId) return false;
@@ -1028,6 +1086,15 @@
           ${todayCount > 0 ? `<span class="px-1.5 py-0.5 rounded-full text-[10px] ${isToday ? 'bg-white/25 text-white' : 'bg-amber-200 text-amber-900'}">${todayCount}</span>` : ''}
         </button>
       `;
+      const trackerCount = state.items.filter(x => x.trackSince).length;
+      const isTracker = state.ui.activeTabId === 'tracker';
+      html += `
+        <button type="button" data-select-tab="tracker" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold transition ${isTracker ? 'bg-slate-900 text-violet-200 shadow-xs' : 'bg-violet-50 text-violet-800 border border-violet-200 hover:bg-violet-100'}">
+          <i data-lucide="rotate-ccw" class="w-3.5 h-3.5"></i>
+          <span>Tracker</span>
+          ${trackerCount > 0 ? `<span class="px-1.5 py-0.5 rounded-full text-[10px] ${isTracker ? 'bg-violet-500/30 text-violet-100' : 'bg-violet-200 text-violet-900'}">${trackerCount}</span>` : ''}
+        </button>
+      `;
       html += state.tabs.map(t => {
         const active = state.ui.activeTabId === t.id;
         const pend = state.items.filter(x => x.tabId === t.id && !x.done).length;
@@ -1149,7 +1216,7 @@
           <div class="inline-flex flex-wrap p-1 bg-slate-200/75 rounded-xl gap-0.5">
             ${opts.map(o => `<button type="button" data-filter="${o.k}" class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-semibold transition ${f === o.k ? (o.k === 'overdue' ? 'bg-rose-600 text-white shadow-xs' : 'bg-white text-slate-900 shadow-xs') : (o.k === 'overdue' && o.badge ? 'text-rose-700 hover:bg-rose-50' : 'text-slate-600 hover:text-slate-900')}">${o.l}${o.badge ? `<span class="px-1.5 py-0.2 rounded-full text-[10px] font-bold ${f === o.k ? 'bg-white/25 text-white' : 'bg-rose-100 text-rose-700'}">${o.badge}</span>` : ''}</button>`).join('')}
           </div>
-          ${state.ui.activeTabId !== 'today' && ['all', 'pending', 'due', 'overdue', 'done'].includes(f) ? `
+          ${state.ui.activeTabId !== 'today' && state.ui.activeTabId !== 'tracker' && ['all', 'pending', 'due', 'overdue', 'done'].includes(f) ? `
             <button type="button" data-action="create-group" class="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl text-[11px] font-semibold bg-violet-50 text-violet-700 border border-violet-200 hover:bg-violet-100">
               <i data-lucide="folder-plus" class="w-3.5 h-3.5"></i><span>New Group</span>
             </button>
@@ -1197,6 +1264,7 @@
                 </select>
                 ${item.done && item.doneDate ? `<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[10px] font-semibold bg-emerald-100 text-emerald-800 border border-emerald-200">Done: ${escapeHtml(item.doneDate)}</span>` : (item.createdDate ? `<span class="text-[10px] text-slate-400 font-medium">${escapeHtml(item.createdDate)}</span>` : '')}
                 ${renderDueBadgeHtml(item)}
+                ${item.trackSince ? `<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[10px] font-bold bg-slate-900 text-violet-200 border border-slate-700">${escapeHtml(formatDaysAgo(item))}${item.trackCount ? ` &bull; &times;${item.trackCount}` : ''}</span>` : ''}
                 ${bc.tabName && state.ui.activeTabId === 'today' ? `<span class="px-2 py-0.5 rounded-md text-[10px] font-semibold bg-emerald-50 text-emerald-800 border border-emerald-200">${escapeHtml(bc.tabName)}</span>` : ''}
                 ${bc.subName ? `<span class="px-2 py-0.5 rounded-md text-[10px] font-semibold bg-sky-50 text-sky-800 border border-sky-200">${escapeHtml(bc.subName)}</span>` : ''}
                 ${bc.nestedName ? `<span class="px-2 py-0.5 rounded-md text-[10px] font-semibold bg-violet-50 text-violet-800 border border-violet-200">${escapeHtml(bc.nestedName)}</span>` : ''}
@@ -1237,6 +1305,61 @@
       `;
     }
 
+    function renderTrackerView() {
+      const tracked = state.items.filter(x => x.trackSince);
+      if (tracked.length === 0) {
+        return `<div class="bg-white rounded-2xl border border-dashed border-slate-300 p-8 text-center space-y-2">
+          <div class="text-sm font-bold text-slate-800">No tracked habits yet</div>
+          <p class="text-xs text-slate-500">Open any item's Edit / Notes icon in any Main Tab and enable <strong>Track Days Since</strong> to show it here as a one-tap banner.</p>
+        </div>`;
+      }
+      // Group by Main Tab (preserving tab order)
+      const byTab = new Map();
+      tracked.forEach(it => {
+        const t = findTab(it.tabId);
+        const key = t ? t.name : 'Other';
+        if (!byTab.has(key)) byTab.set(key, []);
+        byTab.get(key).push(it);
+      });
+      return `<div class="space-y-4">` + Array.from(byTab.entries()).map(([tabName, list]) => `
+        <div class="space-y-2">
+          <div class="flex items-center justify-between px-1">
+            <h3 class="text-xs font-extrabold uppercase tracking-wider text-slate-600">${escapeHtml(tabName)}</h3>
+            <span class="text-[11px] font-semibold text-slate-400">${list.length} item${list.length === 1 ? '' : 's'}</span>
+          </div>
+          <div class="space-y-2">
+            ${list.map(it => {
+              const pal = TRACK_COLORS[it.trackColor] || TRACK_COLORS.violet;
+              const bc = getBreadcrumb(it.tabId, it.subId, it.nestedId);
+              const warn = isTrackerWarning(it);
+              const count = Number(it.trackCount) || 0;
+              return `
+                <div class="flex items-center justify-between gap-3 px-4 py-3.5 rounded-2xl bg-slate-900 border ${pal.border} shadow-md">
+                  <div class="min-w-0 flex-1 cursor-pointer" data-edit-item="${escapeHtml(it.id)}">
+                    <div class="text-sm sm:text-base font-bold ${pal.title} truncate">${escapeHtml(it.title)}</div>
+                    <div class="flex flex-wrap items-center gap-1.5 mt-1">
+                      <span class="text-[11px] font-semibold tracking-wide ${pal.sub}">${escapeHtml(formatDaysAgo(it))}</span>
+                      <span class="px-1.5 py-0.5 rounded-md text-[10px] font-bold border ${pal.badge}">&times;${count}</span>
+                      ${bc.subName ? `<span class="px-1.5 py-0.5 rounded-md text-[10px] font-medium bg-slate-800 text-slate-300 border border-slate-700">${escapeHtml(bc.subName)}</span>` : ''}
+                      ${bc.nestedName ? `<span class="px-1.5 py-0.5 rounded-md text-[10px] font-medium bg-slate-800 text-slate-300 border border-slate-700">${escapeHtml(bc.nestedName)}</span>` : ''}
+                    </div>
+                  </div>
+                  <div class="flex items-center gap-1.5 shrink-0">
+                    <button type="button" data-edit-item="${escapeHtml(it.id)}" class="p-2 rounded-xl text-slate-400 hover:text-white hover:bg-slate-800 transition" title="Edit / Notes / Color">
+                      <i data-lucide="file-text" class="w-4 h-4"></i>
+                    </button>
+                    <button type="button" data-track-log="${escapeHtml(it.id)}" class="w-11 h-11 rounded-xl flex items-center justify-center transition ${warn ? 'bg-amber-500/20 text-amber-300 border border-amber-400/50 hover:bg-amber-500/30' : `${pal.btn} bg-slate-800 border border-slate-700`}" title="Tap to log +1 occurrence &amp; reset to TODAY">
+                      <i data-lucide="${warn ? 'alert-triangle' : 'rotate-cw'}" class="w-6 h-6"></i>
+                    </button>
+                  </div>
+                </div>
+              `;
+            }).join('')}
+          </div>
+        </div>
+      `).join('') + `</div>`;
+    }
+
     function renderItemsView() {
       const u = state.ui;
       const scoped = state.items.filter(inScope);
@@ -1267,7 +1390,7 @@
         </div>
       `;
 
-      const addForm = u.activeTabId !== 'today' ? `
+      const addForm = (u.activeTabId !== 'today' && u.activeTabId !== 'tracker') ? `
         <form id="add-item-form" class="grid grid-cols-2 sm:grid-cols-12 gap-2 mb-3 p-3 rounded-xl bg-slate-50 border border-slate-200/80">
           <input id="add-item-title" type="text" placeholder="Add new item..." class="col-span-2 sm:col-span-5 px-3 py-2 text-sm rounded-xl border border-slate-200 bg-white focus:outline-none focus:ring-2 focus:ring-emerald-500" required />
           <select id="add-item-prio" class="col-span-1 sm:col-span-2 px-2 py-2 text-xs font-semibold rounded-xl border border-slate-200 bg-white">
@@ -1628,15 +1751,24 @@
 
     function render() {
       // Ensure valid active tab
-      if (state.ui.activeTabId !== 'today' && !findTab(state.ui.activeTabId)) {
+      if (state.ui.activeTabId !== 'today' && state.ui.activeTabId !== 'tracker' && !findTab(state.ui.activeTabId)) {
         state.ui.activeTabId = state.tabs[0] ? state.tabs[0].id : 'today';
         state.ui.activeSubId = '';
         state.ui.activeNestedId = '';
       }
       renderMainTabsBar();
       const mc = document.getElementById('main-content');
-      const tab = state.ui.activeTabId === 'today' ? null : findTab(state.ui.activeTabId);
-      const headerHtml = tab ? renderHierarchyPanel(tab) : `
+      const isSpecial = state.ui.activeTabId === 'today' || state.ui.activeTabId === 'tracker';
+      const tab = isSpecial ? null : findTab(state.ui.activeTabId);
+      const headerHtml = tab ? renderHierarchyPanel(tab) : (state.ui.activeTabId === 'tracker' ? `
+        <section class="bg-slate-900 text-white rounded-2xl border border-slate-700 p-3.5 sm:p-4 flex items-center justify-between gap-2">
+          <div>
+            <h2 class="text-base sm:text-lg font-extrabold text-violet-200">Days Since Tracker</h2>
+            <p class="text-xs text-slate-300">Tap any bar's refresh button to log +1 occurrence &amp; reset to TODAY.</p>
+          </div>
+          <span class="px-2.5 py-1 rounded-full bg-violet-500/25 border border-violet-400/40 text-violet-100 text-xs font-bold">${state.items.filter(x => x.trackSince).length} tracked</span>
+        </section>
+      ` : `
         <section class="bg-amber-50/70 rounded-2xl border border-amber-200 p-3.5 sm:p-4 flex items-center justify-between gap-2">
           <div>
             <h2 class="text-base sm:text-lg font-extrabold text-amber-950">Today's Focus</h2>
@@ -1644,10 +1776,11 @@
           </div>
           <span class="px-2.5 py-1 rounded-full bg-amber-500 text-white text-xs font-bold">${state.items.filter(x => x.today && !x.done).length} pending</span>
         </section>
-      `;
+      `);
       let bodyHtml = '';
       if (state.ui.filter === 'history') bodyHtml = renderHistoryView();
       else if (state.ui.filter === 'stats') bodyHtml = renderStatsView();
+      else if (state.ui.activeTabId === 'tracker' && state.ui.filter === 'all') bodyHtml = renderTrackerView();
       else bodyHtml = renderItemsView();
 
       mc.innerHTML = headerHtml + `<div class="bg-white rounded-2xl border border-slate-200/90 p-2.5 sm:p-3 shadow-xs">${renderFilterBar()}</div>` + bodyHtml;
@@ -1736,6 +1869,9 @@
       document.getElementById('item-modal-notes').value = it.notes || '';
       document.getElementById('item-modal-prio').value = it.priority || 'Normal';
       document.getElementById('item-modal-due').value = it.dueDate || '';
+      document.getElementById('item-modal-track-since').checked = !!it.trackSince;
+      document.getElementById('item-modal-track-color').value = it.trackColor || 'violet';
+      document.getElementById('item-modal-track-warn').value = Number(it.trackWarningDays) || 0;
       document.getElementById('item-modal-group-wrap').classList.remove('hidden');
       document.getElementById('item-modal-move-wrap').classList.remove('hidden');
 
@@ -1818,6 +1954,9 @@
           it.notes = notes;
           it.priority = prio;
           it.dueDate = dueDate;
+          it.trackSince = !!document.getElementById('item-modal-track-since').checked;
+          it.trackColor = document.getElementById('item-modal-track-color').value || 'violet';
+          it.trackWarningDays = Math.max(0, Number(document.getElementById('item-modal-track-warn').value) || 0);
           it.groupId = document.getElementById('item-modal-group').value || '';
           const newTab = document.getElementById('item-modal-move-tab').value;
           const newSub = document.getElementById('item-modal-move-sub').value;
@@ -1879,11 +2018,38 @@
 
       // Main tab select (restores last visited Sub-tab & Nested Sub-tab!)
       const tabBtn = e.target.closest('[data-select-tab]');
+      // Tracker one-tap +1 occurrence / reset to TODAY
+      const trkBtn = e.target.closest('[data-track-log]');
+      if (trkBtn) {
+        e.stopPropagation();
+        const it = state.items.find(x => x.id === trkBtn.dataset.trackLog);
+        if (!it) return;
+        const dt = getLocalDateStr();
+        it.trackCount = (Number(it.trackCount) || 0) + 1;
+        it.lastTrackedDate = dt;
+        const bc = getBreadcrumb(it.tabId, it.subId, it.nestedId);
+        state.history.unshift({
+          id: uid('hist'),
+          itemId: it.id,
+          tabId: it.tabId, subId: it.subId, nestedId: it.nestedId,
+          tabName: bc.tabName, subName: bc.subName, nestedName: bc.nestedName,
+          title: it.title,
+          date: dt,
+          dueDate: it.dueDate || '',
+          durationSec: (Number(it.mins) || 0) * 60,
+          mins: Number(it.mins) || 0,
+          notes: it.notes || ''
+        });
+        saveState(); render();
+        showToast(`Logged! ${it.title} (×${it.trackCount})`);
+        return;
+      }
+
       if (tabBtn) {
         ensureMaps();
         const nextTabId = tabBtn.dataset.selectTab;
         state.ui.activeTabId = nextTabId;
-        if (nextTabId === 'today') {
+        if (nextTabId === 'today' || nextTabId === 'tracker') {
           state.ui.activeSubId = '';
           state.ui.activeNestedId = '';
         } else {
