@@ -31,7 +31,7 @@
         <div class="min-w-0">
           <div class="flex items-center gap-2 min-w-0">
             <h1 class="text-lg sm:text-xl font-extrabold text-slate-900 tracking-tight truncate">Task &amp; Habit Planner</h1>
-            <span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-100 text-amber-800 border border-amber-300 shrink-0" title="App version codename">Pineapple</span>
+            <span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-100 text-amber-800 border border-amber-300 shrink-0" title="App version codename">Guava</span>
           </div>
           <p class="text-[11px] text-slate-500 font-medium">3-level unified planner &bull; Private Drive Sync</p>
         </div>
@@ -156,6 +156,14 @@
           <div class="p-2.5 rounded-xl bg-amber-50/70 border border-amber-200 flex flex-col justify-between">
             <span class="block text-[11px] font-semibold text-amber-900 mb-1">Focus Today</span>
             <button id="btn-item-modal-today" type="button" class="w-full px-2 py-1.5 rounded-lg text-xs font-semibold bg-amber-500 text-white hover:bg-amber-600 transition">Add to Today</button>
+          </div>
+        </div>
+
+        <div class="p-2.5 rounded-xl bg-rose-50/50 border border-rose-200">
+          <label for="item-modal-due" class="block text-[11px] font-semibold text-rose-900 mb-1">Due Date (Optional — highlights overdue items)</label>
+          <div class="flex items-center gap-2">
+            <input id="item-modal-due" type="date" class="flex-1 px-2.5 py-1.5 text-xs font-medium rounded-lg border border-rose-200 bg-white" />
+            <button id="btn-clear-item-due" type="button" class="px-2.5 py-1.5 rounded-lg border border-slate-200 bg-white text-[11px] font-semibold text-slate-600 hover:bg-slate-50 shrink-0">Clear</button>
           </div>
         </div>
 
@@ -372,6 +380,28 @@
       if (period === 'month') return 'This Month';
       if (period === 'year') return 'This Year';
       return 'All Time';
+    }
+    function getDueStatus(item) {
+      if (!item || !item.dueDate) return 'none';
+      if (item.done) return 'done';
+      const today = getLocalDateStr();
+      if (item.dueDate < today) return 'overdue';
+      if (item.dueDate === today) return 'due-today';
+      return 'upcoming';
+    }
+    function renderDueBadgeHtml(item) {
+      if (!item || !item.dueDate) return '';
+      const st = getDueStatus(item);
+      if (st === 'overdue') {
+        return `<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[10px] font-bold bg-rose-100 text-rose-800 border border-rose-300">Overdue: ${escapeHtml(item.dueDate)}</span>`;
+      }
+      if (st === 'due-today') {
+        return `<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[10px] font-bold bg-amber-100 text-amber-900 border border-amber-300">Due Today</span>`;
+      }
+      if (st === 'done') {
+        return `<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[10px] font-medium bg-slate-100 text-slate-500 border border-slate-200">Due: ${escapeHtml(item.dueDate)}</span>`;
+      }
+      return `<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[10px] font-semibold bg-sky-50 text-sky-800 border border-sky-200">Due: ${escapeHtml(item.dueDate)}</span>`;
     }
     function prioBadgeClass(p) {
       if (p === 'Urgent') return 'bg-rose-100 text-rose-800 border-rose-300 font-bold';
@@ -1100,16 +1130,22 @@
 
     function renderFilterBar() {
       const f = state.ui.filter || 'all';
+      const scopedOverdue = state.items.filter(it => inScope(it) && getDueStatus(it) === 'overdue').length;
       const opts = [
-        { k: 'all', l: 'All' }, { k: 'pending', l: 'Pending' }, { k: 'done', l: 'Done' },
-        { k: 'history', l: 'History' }, { k: 'stats', l: 'Stats' }
+        { k: 'all', l: 'All' },
+        { k: 'pending', l: 'Pending' },
+        { k: 'due', l: 'Due' },
+        { k: 'overdue', l: 'Overdue', badge: scopedOverdue },
+        { k: 'done', l: 'Done' },
+        { k: 'history', l: 'History' },
+        { k: 'stats', l: 'Stats' }
       ];
       return `
         <div class="flex flex-wrap items-center justify-between gap-2">
           <div class="inline-flex flex-wrap p-1 bg-slate-200/75 rounded-xl gap-0.5">
-            ${opts.map(o => `<button type="button" data-filter="${o.k}" class="px-3 py-1 rounded-lg text-xs font-semibold transition ${f === o.k ? 'bg-white text-slate-900 shadow-xs' : 'text-slate-600 hover:text-slate-900'}">${o.l}</button>`).join('')}
+            ${opts.map(o => `<button type="button" data-filter="${o.k}" class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-semibold transition ${f === o.k ? (o.k === 'overdue' ? 'bg-rose-600 text-white shadow-xs' : 'bg-white text-slate-900 shadow-xs') : (o.k === 'overdue' && o.badge ? 'text-rose-700 hover:bg-rose-50' : 'text-slate-600 hover:text-slate-900')}">${o.l}${o.badge ? `<span class="px-1.5 py-0.2 rounded-full text-[10px] font-bold ${f === o.k ? 'bg-white/25 text-white' : 'bg-rose-100 text-rose-700'}">${o.badge}</span>` : ''}</button>`).join('')}
           </div>
-          ${state.ui.activeTabId !== 'today' && ['all', 'pending', 'done'].includes(f) ? `
+          ${state.ui.activeTabId !== 'today' && ['all', 'pending', 'due', 'overdue', 'done'].includes(f) ? `
             <button type="button" data-action="create-group" class="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl text-[11px] font-semibold bg-violet-50 text-violet-700 border border-violet-200 hover:bg-violet-100">
               <i data-lucide="folder-plus" class="w-3.5 h-3.5"></i><span>New Group</span>
             </button>
@@ -1145,7 +1181,7 @@
       const elapsed = isRunning ? Math.floor((Date.now() - runningTimer.startedAt) / 1000) : 0;
       const hasNote = !!(item.notes && item.notes.trim());
       return `
-        <div class="flex flex-col gap-2 p-3.5 rounded-xl border ${item.done ? 'bg-emerald-50/50 border-emerald-200/80' : 'bg-white border-slate-200 hover:border-slate-300'} transition shadow-xs">
+        <div class="flex flex-col gap-2 p-3.5 rounded-xl border ${item.done ? 'bg-emerald-50/50 border-emerald-200/80' : (getDueStatus(item) === 'overdue' ? 'bg-rose-50/40 border-rose-300 hover:border-rose-400' : 'bg-white border-slate-200 hover:border-slate-300')} transition shadow-xs">
           <div class="flex items-start gap-3">
             <button type="button" role="checkbox" aria-checked="${!!item.done}" data-toggle-done="${escapeHtml(item.id)}" class="mt-0.5 w-6 h-6 rounded-lg border-2 flex items-center justify-center shrink-0 transition ${item.done ? 'bg-emerald-600 border-emerald-600 text-white' : 'border-slate-300 bg-white hover:border-emerald-500'}">
               ${item.done ? '<i data-lucide="check" class="w-4 h-4"></i>' : ''}
@@ -1156,6 +1192,7 @@
                   ${PRIO_LIST.map(p => `<option value="${p}" ${(item.priority || 'Normal') === p ? 'selected' : ''}>${p}</option>`).join('')}
                 </select>
                 ${item.done && item.doneDate ? `<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[10px] font-semibold bg-emerald-100 text-emerald-800 border border-emerald-200">Done: ${escapeHtml(item.doneDate)}</span>` : (item.createdDate ? `<span class="text-[10px] text-slate-400 font-medium">${escapeHtml(item.createdDate)}</span>` : '')}
+                ${renderDueBadgeHtml(item)}
                 ${bc.tabName && state.ui.activeTabId === 'today' ? `<span class="px-2 py-0.5 rounded-md text-[10px] font-semibold bg-emerald-50 text-emerald-800 border border-emerald-200">${escapeHtml(bc.tabName)}</span>` : ''}
                 ${bc.subName ? `<span class="px-2 py-0.5 rounded-md text-[10px] font-semibold bg-sky-50 text-sky-800 border border-sky-200">${escapeHtml(bc.subName)}</span>` : ''}
                 ${bc.nestedName ? `<span class="px-2 py-0.5 rounded-md text-[10px] font-semibold bg-violet-50 text-violet-800 border border-violet-200">${escapeHtml(bc.nestedName)}</span>` : ''}
@@ -1202,9 +1239,17 @@
       const filtered = scoped.filter(it => {
         if (u.filter === 'pending' && it.done) return false;
         if (u.filter === 'done' && !it.done) return false;
+        if (u.filter === 'due' && (it.done || !it.dueDate)) return false;
+        if (u.filter === 'overdue' && getDueStatus(it) !== 'overdue') return false;
         if (u.prioFilter !== 'All' && (it.priority || 'Normal') !== u.prioFilter) return false;
         return true;
       }).sort((a, b) => {
+        if (u.filter === 'due' || u.filter === 'overdue') {
+          return String(a.dueDate || '9999-99-99').localeCompare(String(b.dueDate || '9999-99-99'));
+        }
+        const ao = getDueStatus(a) === 'overdue' ? 0 : 1;
+        const bo = getDueStatus(b) === 'overdue' ? 0 : 1;
+        if (ao !== bo) return ao - bo;
         const pa = PRIO_ORDER[a.priority || 'Normal'] ?? 2;
         const pb = PRIO_ORDER[b.priority || 'Normal'] ?? 2;
         if (pa !== pb) return pa - pb;
@@ -1219,13 +1264,14 @@
       `;
 
       const addForm = u.activeTabId !== 'today' ? `
-        <form id="add-item-form" class="grid grid-cols-1 sm:grid-cols-12 gap-2 mb-3 p-3 rounded-xl bg-slate-50 border border-slate-200/80">
-          <input id="add-item-title" type="text" placeholder="Add new item..." class="sm:col-span-6 px-3 py-2 text-sm rounded-xl border border-slate-200 bg-white focus:outline-none focus:ring-2 focus:ring-emerald-500" required />
-          <select id="add-item-prio" class="sm:col-span-3 px-2.5 py-2 text-xs font-semibold rounded-xl border border-slate-200 bg-white">
+        <form id="add-item-form" class="grid grid-cols-2 sm:grid-cols-12 gap-2 mb-3 p-3 rounded-xl bg-slate-50 border border-slate-200/80">
+          <input id="add-item-title" type="text" placeholder="Add new item..." class="col-span-2 sm:col-span-5 px-3 py-2 text-sm rounded-xl border border-slate-200 bg-white focus:outline-none focus:ring-2 focus:ring-emerald-500" required />
+          <select id="add-item-prio" class="col-span-1 sm:col-span-2 px-2 py-2 text-xs font-semibold rounded-xl border border-slate-200 bg-white">
             ${PRIO_LIST.map(p => `<option value="${p}" ${(u.prioFilter !== 'All' ? u.prioFilter : 'Normal') === p ? 'selected' : ''}>${p}</option>`).join('')}
           </select>
-          <input id="add-item-mins" type="number" min="0" max="480" value="15" placeholder="Mins" class="sm:col-span-2 px-2.5 py-2 text-xs rounded-xl border border-slate-200 bg-white" title="Estimated minutes" />
-          <button type="submit" class="sm:col-span-1 px-3 py-2 rounded-xl bg-emerald-600 text-white text-xs font-bold hover:bg-emerald-700 transition">Add</button>
+          <input id="add-item-due" type="date" class="col-span-1 sm:col-span-2 px-2 py-2 text-xs font-medium rounded-xl border border-slate-200 bg-white" title="Due date (optional)" />
+          <input id="add-item-mins" type="number" min="0" max="480" value="15" placeholder="Mins" class="col-span-1 sm:col-span-2 px-2.5 py-2 text-xs rounded-xl border border-slate-200 bg-white" title="Estimated minutes" />
+          <button type="submit" class="col-span-1 sm:col-span-1 px-3 py-2 rounded-xl bg-emerald-600 text-white text-xs font-bold hover:bg-emerald-700 transition">Add</button>
         </form>
       ` : '';
 
@@ -1290,6 +1336,7 @@
                   <div class="min-w-0">
                     <div class="flex flex-wrap items-center gap-1.5">
                       <span class="px-2 py-0.5 rounded-md text-[10px] font-bold bg-white text-emerald-800 border border-emerald-200">${escapeHtml(h.date || '')}</span>
+                      ${h.dueDate ? `<span class="px-2 py-0.5 rounded-md text-[10px] font-medium bg-slate-100 text-slate-600 border border-slate-200">Due: ${escapeHtml(h.dueDate)}</span>` : ''}
                       ${h.tabName ? `<span class="px-2 py-0.5 rounded-md text-[10px] font-semibold bg-slate-100 text-slate-700 border border-slate-200">${escapeHtml(h.tabName)}</span>` : ''}
                       ${h.subName ? `<span class="px-2 py-0.5 rounded-md text-[10px] font-semibold bg-sky-50 text-sky-800 border border-sky-200">${escapeHtml(h.subName)}</span>` : ''}
                       ${h.nestedName ? `<span class="px-2 py-0.5 rounded-md text-[10px] font-semibold bg-violet-50 text-violet-800 border border-violet-200">${escapeHtml(h.nestedName)}</span>` : ''}
@@ -1684,6 +1731,7 @@
       document.getElementById('item-modal-title').value = it.title || '';
       document.getElementById('item-modal-notes').value = it.notes || '';
       document.getElementById('item-modal-prio').value = it.priority || 'Normal';
+      document.getElementById('item-modal-due').value = it.dueDate || '';
       document.getElementById('item-modal-group-wrap').classList.remove('hidden');
       document.getElementById('item-modal-move-wrap').classList.remove('hidden');
 
@@ -1710,6 +1758,7 @@
       document.getElementById('item-modal-title').value = h.title || '';
       document.getElementById('item-modal-notes').value = (linked && linked.notes) || h.notes || '';
       document.getElementById('item-modal-prio').value = linked ? (linked.priority || 'Normal') : 'Normal';
+      document.getElementById('item-modal-due').value = (linked && linked.dueDate) || h.dueDate || '';
       document.getElementById('item-modal-group-wrap').classList.add('hidden');
       document.getElementById('item-modal-move-wrap').classList.add('hidden');
       document.getElementById('item-modal').classList.remove('hidden');
@@ -1722,6 +1771,9 @@
     }
     document.getElementById('btn-close-item-modal').addEventListener('click', closeItemModal);
     document.getElementById('btn-cancel-item-modal').addEventListener('click', closeItemModal);
+    document.getElementById('btn-clear-item-due').addEventListener('click', () => {
+      document.getElementById('item-modal-due').value = '';
+    });
     document.getElementById('btn-item-modal-today').addEventListener('click', () => {
       if (!editingItemId) return;
       const it = state.items.find(x => x.id === editingItemId);
@@ -1754,12 +1806,14 @@
       const title = document.getElementById('item-modal-title').value.trim();
       const notes = document.getElementById('item-modal-notes').value.trim();
       const prio = document.getElementById('item-modal-prio').value;
+      const dueDate = document.getElementById('item-modal-due').value || '';
       if (editingItemId) {
         const it = state.items.find(x => x.id === editingItemId);
         if (it) {
           if (title) it.title = title;
           it.notes = notes;
           it.priority = prio;
+          it.dueDate = dueDate;
           it.groupId = document.getElementById('item-modal-group').value || '';
           const newTab = document.getElementById('item-modal-move-tab').value;
           const newSub = document.getElementById('item-modal-move-sub').value;
@@ -1883,7 +1937,7 @@
             id: uid('hist'), itemId: it.id,
             tabId: it.tabId, subId: it.subId, nestedId: it.nestedId,
             tabName: bc.tabName, subName: bc.subName, nestedName: bc.nestedName,
-            title: it.title, date: dt, durationSec: (Number(it.mins) || 0) * 60,
+            title: it.title, date: dt, dueDate: it.dueDate || '', durationSec: (Number(it.mins) || 0) * 60,
             mins: Number(it.mins) || 0, notes: it.notes || ''
           });
           showToast('Marked done & logged to History!');
@@ -2091,10 +2145,12 @@
           priority: document.getElementById('add-item-prio').value || 'Normal',
           done: false, doneDate: '',
           createdDate: getLocalDateStr(),
+          dueDate: (document.getElementById('add-item-due') && document.getElementById('add-item-due').value) || '',
           mins: Number(document.getElementById('add-item-mins').value) || 0,
           today: false, notes: ''
         });
         titleEl.value = '';
+        if (document.getElementById('add-item-due')) document.getElementById('add-item-due').value = '';
         saveState(); render();
         showToast('Item added!');
       }
