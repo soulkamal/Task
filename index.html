@@ -31,7 +31,7 @@
         <div class="min-w-0">
           <div class="flex items-center gap-2 min-w-0">
             <h1 class="text-lg sm:text-xl font-extrabold text-slate-900 tracking-tight truncate">Task &amp; Habit Planner</h1>
-            <span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-100 text-amber-800 border border-amber-300 shrink-0" title="App version codename">Guava</span>
+            <span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-100 text-amber-800 border border-amber-300 shrink-0" title="App version codename">Papaya</span>
           </div>
           <p class="text-[11px] text-slate-500 font-medium">3-level unified planner &bull; Private Drive Sync</p>
         </div>
@@ -482,7 +482,9 @@
           histDate: today,
           statsPeriod: 'month',
           selectedGroupItem: {},
-          comboSearch: {}
+          comboSearch: {},
+          lastSubByTab: {},
+          lastNestedBySub: {}
         },
         settings: {
           githubUploadUrl: '',
@@ -709,6 +711,8 @@
           const parsed = JSON.parse(rawV2);
           if (parsed && parsed.schemaVersion === 2 && Array.isArray(parsed.tabs)) {
             if (!parsed.ui) parsed.ui = createDefaultState().ui;
+            if (!parsed.ui.lastSubByTab || typeof parsed.ui.lastSubByTab !== 'object') parsed.ui.lastSubByTab = {};
+            if (!parsed.ui.lastNestedBySub || typeof parsed.ui.lastNestedBySub !== 'object') parsed.ui.lastNestedBySub = {};
             if (!parsed.settings) parsed.settings = createDefaultState().settings;
             if (!Array.isArray(parsed.activeTimers)) {
               parsed.activeTimers = parsed.activeTimer ? [parsed.activeTimer] : [];
@@ -1867,24 +1871,49 @@
     });
 
     document.addEventListener('click', (e) => {
-      // Main tab select
+      // Helper to restore remembered Sub-tab & Nested Sub-tab
+      const ensureMaps = () => {
+        if (!state.ui.lastSubByTab) state.ui.lastSubByTab = {};
+        if (!state.ui.lastNestedBySub) state.ui.lastNestedBySub = {};
+      };
+
+      // Main tab select (restores last visited Sub-tab & Nested Sub-tab!)
       const tabBtn = e.target.closest('[data-select-tab]');
       if (tabBtn) {
-        state.ui.activeTabId = tabBtn.dataset.selectTab;
-        state.ui.activeSubId = ''; state.ui.activeNestedId = '';
+        ensureMaps();
+        const nextTabId = tabBtn.dataset.selectTab;
+        state.ui.activeTabId = nextTabId;
+        if (nextTabId === 'today') {
+          state.ui.activeSubId = '';
+          state.ui.activeNestedId = '';
+        } else {
+          const savedSub = state.ui.lastSubByTab[nextTabId] || '';
+          const validSub = savedSub && findSub(nextTabId, savedSub) ? savedSub : '';
+          state.ui.activeSubId = validSub;
+          const savedNest = validSub ? (state.ui.lastNestedBySub[validSub] || '') : '';
+          const validNest = (validSub && savedNest && findNested(nextTabId, validSub, savedNest)) ? savedNest : '';
+          state.ui.activeNestedId = validNest;
+        }
         saveState(); render(); return;
       }
-      // Sub-tab select
+      // Sub-tab select (remembers Sub-tab for this Main Tab & restores its last Nested tab!)
       const subBtn = e.target.closest('[data-select-sub]');
       if (subBtn) {
-        state.ui.activeSubId = subBtn.dataset.selectSub;
-        state.ui.activeNestedId = '';
+        ensureMaps();
+        const nextSub = subBtn.dataset.selectSub;
+        state.ui.activeSubId = nextSub;
+        state.ui.lastSubByTab[state.ui.activeTabId] = nextSub;
+        const savedNest = nextSub ? (state.ui.lastNestedBySub[nextSub] || '') : '';
+        state.ui.activeNestedId = (nextSub && savedNest && findNested(state.ui.activeTabId, nextSub, savedNest)) ? savedNest : '';
         saveState(); render(); return;
       }
-      // Nested select
+      // Nested select (remembers Nested tab for this Sub-tab!)
       const nestBtn = e.target.closest('[data-select-nested]');
       if (nestBtn) {
-        state.ui.activeNestedId = nestBtn.dataset.selectNested;
+        ensureMaps();
+        const nextNest = nestBtn.dataset.selectNested;
+        state.ui.activeNestedId = nextNest;
+        if (state.ui.activeSubId) state.ui.lastNestedBySub[state.ui.activeSubId] = nextNest;
         saveState(); render(); return;
       }
       // Filter bar
@@ -2057,7 +2086,9 @@
         openNodeModal('New Sub-tab', `Add a sub-tab inside "${curTab.name}".`, '', (name) => {
           const sb = { id: uid('sub'), name, viewMode: 'pills', nested: [] };
           curTab.subtabs.push(sb);
+          if (!state.ui.lastSubByTab) state.ui.lastSubByTab = {};
           state.ui.activeSubId = sb.id; state.ui.activeNestedId = '';
+          state.ui.lastSubByTab[curTab.id] = sb.id;
           saveState(); render(); showToast(`Sub-tab "${name}" created!`);
         });
       } else if (a === 'rename-sub' && curSub) {
@@ -2070,6 +2101,8 @@
         openConfirmModal(`Delete "${curSub.name}"?`, 'Active items move safely or clear while all History logs remain intact.', () => {
           state.items = state.items.filter(x => !(x.tabId === curTab.id && x.subId === curSub.id));
           curTab.subtabs = curTab.subtabs.filter(s => s.id !== curSub.id);
+          if (state.ui.lastSubByTab) delete state.ui.lastSubByTab[curTab.id];
+          if (state.ui.lastNestedBySub) delete state.ui.lastNestedBySub[curSub.id];
           state.ui.activeSubId = ''; state.ui.activeNestedId = '';
           saveState(); render(); showToast('Sub-tab deleted (history preserved).');
         });
@@ -2077,7 +2110,9 @@
         openNodeModal('New Nested Sub-tab', `Add a level-3 tab inside "${curSub.name}".`, '', (name) => {
           const n = { id: uid('nest'), name };
           curSub.nested.push(n);
+          if (!state.ui.lastNestedBySub) state.ui.lastNestedBySub = {};
           state.ui.activeNestedId = n.id;
+          state.ui.lastNestedBySub[curSub.id] = n.id;
           saveState(); render(); showToast(`Nested tab "${name}" created!`);
         });
       } else if (a === 'rename-nested' && curNest) {
@@ -2106,7 +2141,13 @@
         const it = state.items.find(x => x.id === e.target.dataset.inlinePrio);
         if (it) { it.priority = e.target.value; saveState(); render(); }
       } else if (e.target.matches('[data-select-sub-dropdown]')) {
-        state.ui.activeSubId = e.target.value || ''; state.ui.activeNestedId = '';
+        if (!state.ui.lastSubByTab) state.ui.lastSubByTab = {};
+        if (!state.ui.lastNestedBySub) state.ui.lastNestedBySub = {};
+        const nextSub = e.target.value || '';
+        state.ui.activeSubId = nextSub;
+        state.ui.lastSubByTab[state.ui.activeTabId] = nextSub;
+        const savedNest = nextSub ? (state.ui.lastNestedBySub[nextSub] || '') : '';
+        state.ui.activeNestedId = (nextSub && savedNest && findNested(state.ui.activeTabId, nextSub, savedNest)) ? savedNest : '';
         saveState(); render();
       } else if (e.target.matches('[data-select-group-item]')) {
         state.ui.selectedGroupItem[e.target.dataset.selectGroupItem] = e.target.value || '';
