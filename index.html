@@ -31,7 +31,7 @@
         <div class="min-w-0">
           <div class="flex items-center gap-2 min-w-0">
             <h1 class="text-lg sm:text-xl font-extrabold text-slate-900 tracking-tight truncate">Task &amp; Habit Planner</h1>
-            <span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-lime-100 text-lime-800 border border-lime-300 shrink-0" title="App version codename">Kiwi</span>
+            <span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-rose-100 text-rose-800 border border-rose-300 shrink-0" title="App version codename">Cherry</span>
           </div>
           <p class="text-[11px] text-slate-500 font-medium">3-level unified planner &bull; Private Drive Sync</p>
         </div>
@@ -91,7 +91,7 @@
   </button>
 
   <!-- Toast Notification -->
-  <div id="toast" class="hidden fixed bottom-36 right-4 sm:bottom-20 sm:right-5 z-50 bg-slate-900 text-white text-xs font-medium px-4 py-2.5 rounded-xl shadow-lg max-w-xs"></div>
+  <div id="toast" class="hidden fixed bottom-36 right-4 sm:bottom-20 sm:right-5 z-[70] bg-slate-900 text-white text-xs font-medium px-4 py-2.5 rounded-xl shadow-lg max-w-xs"></div>
 
   <!-- Node / Group Name Modal (Create & Rename for L1, L2, L3, Groups) -->
   <div id="node-modal" class="hidden fixed inset-0 z-50 bg-slate-900/45 backdrop-blur-xs flex items-center justify-center p-4">
@@ -271,11 +271,12 @@
               <button id="btn-clear-backup-folder" type="button" class="hidden px-2 py-1 rounded-lg bg-white border border-rose-200 text-[10px] font-semibold text-rose-600 hover:bg-rose-50">Clear</button>
             </div>
           </div>
-          <p class="text-[10px] text-slate-500">Downloads save as <code class="font-mono">home_reset_planner_backup_YYYY-MM-DD HH-mm.json</code>. Google Drive sync always uses <code class="font-mono">home_reset_planner_backup.json</code>.</p>
+          <p class="text-[10px] text-slate-500">Downloads save as <code class="font-mono">YYYY-MM-DD HH-mm home_reset_planner_backup.json</code>. Google Drive sync always uses <code class="font-mono">home_reset_planner_backup.json</code>.</p>
         </div>
         <button id="btn-download-json" type="button" class="w-full flex items-center justify-between px-3 py-2 rounded-xl border border-slate-200 text-xs font-medium text-slate-700 hover:bg-slate-50">
           <span>Download / Save Backup (JSON)</span><i data-lucide="download" class="w-4 h-4 text-slate-400"></i>
         </button>
+        <p id="local-backup-msg" class="hidden px-2.5 py-2 rounded-lg text-[11px] font-medium border break-all" role="status" aria-live="polite"></p>
         <label class="w-full flex items-center justify-between px-3 py-2 rounded-xl border border-slate-200 text-xs font-medium text-slate-700 hover:bg-slate-50 cursor-pointer">
           <span>Restore from Backup (JSON — supports v4 &amp; v2)</span><i data-lucide="upload" class="w-4 h-4 text-slate-400"></i>
           <input id="input-restore-json" type="file" accept="application/json,.json" class="hidden" />
@@ -2697,7 +2698,7 @@
       const d = new Date();
       const datePart = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
       const timePart = `${String(d.getHours()).padStart(2, '0')}-${String(d.getMinutes()).padStart(2, '0')}`;
-      return `home_reset_planner_backup_${datePart} ${timePart}.json`;
+      return `${datePart} ${timePart} home_reset_planner_backup.json`;
     }
 
     const HANDLE_DB_NAME = 'planner_backup_handles_db';
@@ -2796,6 +2797,18 @@
       showToast('Backup folder cleared.');
     });
 
+    function setLocalBackupStatus(msg, tone = 'success') {
+      const el = document.getElementById('local-backup-msg');
+      if (!el) return;
+      el.textContent = msg;
+      const styles = {
+        success: 'px-2.5 py-2 rounded-lg text-[11px] font-medium border break-all bg-emerald-50 text-emerald-800 border-emerald-200',
+        warn: 'px-2.5 py-2 rounded-lg text-[11px] font-medium border break-all bg-amber-50 text-amber-800 border-amber-200',
+        error: 'px-2.5 py-2 rounded-lg text-[11px] font-medium border break-all bg-rose-50 text-rose-800 border-rose-200'
+      };
+      el.className = styles[tone] || styles.success;
+    }
+
     document.getElementById('btn-download-json').addEventListener('click', async () => {
       const filename = getDownloadBackupFilename();
       const jsonText = JSON.stringify(state, null, 2);
@@ -2811,11 +2824,16 @@
             const writable = await fileHandle.createWritable();
             await writable.write(jsonText);
             await writable.close();
-            showToast(`Saved to "${dirHandle.name}": ${filename}`);
+            const okMsg = `✅ Saved to "${dirHandle.name}": ${filename}`;
+            setLocalBackupStatus(okMsg, 'success');
+            showToast(okMsg);
             return;
+          } else {
+            setLocalBackupStatus(`⚠️ Folder access denied — using normal download.`, 'warn');
           }
         } catch (e) {
           console.warn('Folder write fallback:', e);
+          setLocalBackupStatus(`⚠️ Could not save to "${dirHandle.name}" (${e.message || 'error'}) — trying fallback.`, 'warn');
         }
       }
 
@@ -2829,15 +2847,23 @@
           const writable = await fh.createWritable();
           await writable.write(jsonText);
           await writable.close();
-          showToast(`Saved: ${fh.name || filename}`);
+          const savedName = fh.name || filename;
+          const okMsg = `✅ Saved: ${savedName}`;
+          setLocalBackupStatus(okMsg, 'success');
+          showToast(okMsg);
           return;
         } catch (e) {
-          if (e && e.name === 'AbortError') return;
+          if (e && e.name === 'AbortError') {
+            setLocalBackupStatus('Save cancelled.', 'warn');
+            return;
+          }
         }
       }
 
       fallbackAnchorDownload(jsonText, filename);
-      showToast(`Downloaded: ${filename}`);
+      const dlMsg = `✅ Downloaded: ${filename}`;
+      setLocalBackupStatus(dlMsg, 'success');
+      showToast(dlMsg);
     });
 
     document.getElementById('btn-share-backup').addEventListener('click', async () => {
