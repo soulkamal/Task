@@ -1,7 +1,10 @@
-const CACHE_NAME = 'task-planner-offline-v11';
+const CACHE_NAME = 'task-planner-offline-v12';
 const APP_ASSETS = [
   './',
-  './index.html'
+  './index.html',
+  './manifest.json',
+  './icon-192.png',
+  './icon-512.png'
 ];
 
 self.addEventListener('install', (event) => {
