@@ -31,7 +31,7 @@
         <div class="min-w-0">
           <div class="flex items-center gap-2 min-w-0">
             <h1 class="text-lg sm:text-xl font-extrabold text-slate-900 tracking-tight truncate">Task &amp; Habit Planner</h1>
-            <span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-100 text-amber-800 border border-amber-300 shrink-0" title="App version codename">Banana</span>
+            <span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-100 text-amber-800 border border-amber-300 shrink-0" title="App version codename">Pineapple</span>
           </div>
           <p class="text-[11px] text-slate-500 font-medium">3-level unified planner &bull; Private Drive Sync</p>
         </div>
@@ -440,6 +440,7 @@
         ],
         history: [],
         activeTimers: [],
+        stoppedTimers: {},
         activeTimer: null,
         ui: {
           activeTabId: 'tab-home',
@@ -682,6 +683,9 @@
             if (!Array.isArray(parsed.activeTimers)) {
               parsed.activeTimers = parsed.activeTimer ? [parsed.activeTimer] : [];
             }
+            if (!parsed.stoppedTimers || typeof parsed.stoppedTimers !== 'object') {
+              parsed.stoppedTimers = {};
+            }
             parsed.activeTimer = null;
             return parsed;
           }
@@ -753,11 +757,23 @@
         groups: mergeById(local.groups, remote.groups),
         items: mergeById(local.items, remote.items),
         history: mergeById(local.history, remote.history).sort((a, b) => String(b.date || '').localeCompare(String(a.date || ''))),
-        activeTimers: mergeById(
-          (Array.isArray(local.activeTimers) ? local.activeTimers : (local.activeTimer ? [local.activeTimer] : [])).map(t => ({ ...t, id: t.itemId })),
-          (Array.isArray(remote.activeTimers) ? remote.activeTimers : (remote.activeTimer ? [remote.activeTimer] : [])).map(t => ({ ...t, id: t.itemId }))
-        ).map(({ id, ...rest }) => rest),
-        activeTimer: null,
+        ...(() => {
+          const mergedStopped = {};
+          const lStop = (local.stoppedTimers && typeof local.stoppedTimers === 'object') ? local.stoppedTimers : {};
+          const rStop = (remote.stoppedTimers && typeof remote.stoppedTimers === 'object') ? remote.stoppedTimers : {};
+          const cutoff = Date.now() - 30 * 86400000;
+          new Set([...Object.keys(lStop), ...Object.keys(rStop)]).forEach(k => {
+            const ts = Math.max(Number(lStop[k]) || 0, Number(rStop[k]) || 0);
+            if (ts > cutoff) mergedStopped[k] = ts;
+          });
+          const mergedTimers = mergeById(
+            (Array.isArray(local.activeTimers) ? local.activeTimers : (local.activeTimer ? [local.activeTimer] : [])).map(t => ({ ...t, id: t.itemId })),
+            (Array.isArray(remote.activeTimers) ? remote.activeTimers : (remote.activeTimer ? [remote.activeTimer] : [])).map(t => ({ ...t, id: t.itemId }))
+          )
+            .filter(t => (Number(t.startedAt) || 0) > (mergedStopped[t.itemId] || 0))
+            .map(({ id, ...rest }) => rest);
+          return { activeTimers: mergedTimers, stoppedTimers: mergedStopped, activeTimer: null };
+        })(),
         ui: local.ui,
         settings: { ...(remote.settings || {}), ...(local.settings || {}) }
       };
@@ -903,6 +919,8 @@
       }
       const it = state.items.find(x => x.id === itemId);
       if (!it) return;
+      if (!state.stoppedTimers || typeof state.stoppedTimers !== 'object') state.stoppedTimers = {};
+      delete state.stoppedTimers[it.id];
       timers.unshift({
         itemId: it.id, startedAt: Date.now(),
         title: it.title, tabId: it.tabId, subId: it.subId, nestedId: it.nestedId
@@ -921,6 +939,8 @@
       const idx = timers.findIndex(t => t.itemId === targetId);
       if (idx < 0) return;
       const t = timers.splice(idx, 1)[0];
+      if (!state.stoppedTimers || typeof state.stoppedTimers !== 'object') state.stoppedTimers = {};
+      state.stoppedTimers[t.itemId] = Date.now();
       const sec = Math.max(1, Math.round((Date.now() - t.startedAt) / 1000));
       const it = state.items.find(x => x.id === t.itemId);
       const bc = getBreadcrumb(t.tabId, t.subId, t.nestedId);
@@ -1912,6 +1932,8 @@
         }
         state.items = state.items.filter(x => x.id !== dl.dataset.delItem);
         state.activeTimers = getActiveTimers().filter(t => t.itemId !== dl.dataset.delItem);
+        if (!state.stoppedTimers || typeof state.stoppedTimers !== 'object') state.stoppedTimers = {};
+        state.stoppedTimers[dl.dataset.delItem] = Date.now();
         saveState(); render();
         showToast('Item deleted (history notes kept).');
         return;
@@ -2205,6 +2227,7 @@
         if (remote) {
           state = mergeStates(state, remote);
           saveState(true);
+          render();
         }
         const existing = await findDriveBackupFile();
         const body = JSON.stringify(state);
