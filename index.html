@@ -31,7 +31,7 @@
         <div class="min-w-0">
           <div class="flex items-center gap-2 min-w-0">
             <h1 class="text-lg sm:text-xl font-extrabold text-slate-900 tracking-tight truncate">Task &amp; Habit Planner</h1>
-            <span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-100 text-amber-800 border border-amber-300 shrink-0" title="App version codename">Orange</span>
+            <span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-100 text-amber-800 border border-amber-300 shrink-0" title="App version codename">Watermelon</span>
           </div>
           <p class="text-[11px] text-slate-500 font-medium">3-level unified planner &bull; Private Drive Sync</p>
         </div>
@@ -1306,7 +1306,15 @@
     }
 
     function renderTrackerView() {
-      const tracked = state.items.filter(x => x.trackSince);
+      const f = state.ui.filter || 'all';
+      const tracked = state.items.filter(x => {
+        if (!x.trackSince) return false;
+        if (f === 'pending' && x.done) return false;
+        if (f === 'done' && !x.done) return false;
+        if (f === 'due' && (x.done || !x.dueDate)) return false;
+        if (f === 'overdue' && getDueStatus(x) !== 'overdue') return false;
+        return true;
+      });
       if (tracked.length === 0) {
         return `<div class="bg-white rounded-2xl border border-dashed border-slate-300 p-8 text-center space-y-2">
           <div class="text-sm font-bold text-slate-800">No tracked habits yet</div>
@@ -1334,8 +1342,8 @@
               const warn = isTrackerWarning(it);
               const count = Number(it.trackCount) || 0;
               return `
-                <div class="flex items-center justify-between gap-3 px-4 py-3.5 rounded-2xl bg-slate-900 border ${pal.border} shadow-md">
-                  <div class="min-w-0 flex-1 cursor-pointer" data-edit-item="${escapeHtml(it.id)}">
+                <div role="button" tabindex="0" data-track-log="${escapeHtml(it.id)}" class="flex items-center justify-between gap-3 px-4 py-4 rounded-2xl bg-slate-900 border ${pal.border} shadow-md cursor-pointer select-none active:scale-[0.98] transition hover:brightness-110">
+                  <div class="min-w-0 flex-1">
                     <div class="text-sm sm:text-base font-bold ${pal.title} truncate">${escapeHtml(it.title)}</div>
                     <div class="flex flex-wrap items-center gap-1.5 mt-1">
                       <span class="text-[11px] font-semibold tracking-wide ${pal.sub}">${escapeHtml(formatDaysAgo(it))}</span>
@@ -1344,13 +1352,13 @@
                       ${bc.nestedName ? `<span class="px-1.5 py-0.5 rounded-md text-[10px] font-medium bg-slate-800 text-slate-300 border border-slate-700">${escapeHtml(bc.nestedName)}</span>` : ''}
                     </div>
                   </div>
-                  <div class="flex items-center gap-1.5 shrink-0">
+                  <div class="flex items-center gap-2 shrink-0">
                     <button type="button" data-edit-item="${escapeHtml(it.id)}" class="p-2 rounded-xl text-slate-400 hover:text-white hover:bg-slate-800 transition" title="Edit / Notes / Color">
                       <i data-lucide="file-text" class="w-4 h-4"></i>
                     </button>
-                    <button type="button" data-track-log="${escapeHtml(it.id)}" class="w-11 h-11 rounded-xl flex items-center justify-center transition ${warn ? 'bg-amber-500/20 text-amber-300 border border-amber-400/50 hover:bg-amber-500/30' : `${pal.btn} bg-slate-800 border border-slate-700`}" title="Tap to log +1 occurrence &amp; reset to TODAY">
+                    <div class="w-11 h-11 rounded-xl flex items-center justify-center ${warn ? 'bg-amber-500/20 text-amber-300 border border-amber-400/50' : `${pal.btn} bg-slate-800 border border-slate-700`}">
                       <i data-lucide="${warn ? 'alert-triangle' : 'rotate-cw'}" class="w-6 h-6"></i>
-                    </button>
+                    </div>
                   </div>
                 </div>
               `;
@@ -1764,9 +1772,9 @@
         <section class="bg-slate-900 text-white rounded-2xl border border-slate-700 p-3.5 sm:p-4 flex items-center justify-between gap-2">
           <div>
             <h2 class="text-base sm:text-lg font-extrabold text-violet-200">Days Since Tracker</h2>
-            <p class="text-xs text-slate-300">Tap any bar's refresh button to log +1 occurrence &amp; reset to TODAY.</p>
+            <p class="text-xs text-slate-300">Tap anywhere on a bar to log +1 &amp; reset to TODAY.</p>
           </div>
-          <span class="px-2.5 py-1 rounded-full bg-violet-500/25 border border-violet-400/40 text-violet-100 text-xs font-bold">${state.items.filter(x => x.trackSince).length} tracked</span>
+          <span class="px-2.5 py-1 rounded-full bg-violet-500/25 border border-violet-400/40 text-violet-100 text-xs font-bold whitespace-nowrap shrink-0">${state.items.filter(x => x.trackSince).length} tracked</span>
         </section>
       ` : `
         <section class="bg-amber-50/70 rounded-2xl border border-amber-200 p-3.5 sm:p-4 flex items-center justify-between gap-2">
@@ -1780,7 +1788,7 @@
       let bodyHtml = '';
       if (state.ui.filter === 'history') bodyHtml = renderHistoryView();
       else if (state.ui.filter === 'stats') bodyHtml = renderStatsView();
-      else if (state.ui.activeTabId === 'tracker' && state.ui.filter === 'all') bodyHtml = renderTrackerView();
+      else if (state.ui.activeTabId === 'tracker') bodyHtml = renderTrackerView();
       else bodyHtml = renderItemsView();
 
       mc.innerHTML = headerHtml + `<div class="bg-white rounded-2xl border border-slate-200/90 p-2.5 sm:p-3 shadow-xs">${renderFilterBar()}</div>` + bodyHtml;
@@ -2052,6 +2060,7 @@
         if (nextTabId === 'today' || nextTabId === 'tracker') {
           state.ui.activeSubId = '';
           state.ui.activeNestedId = '';
+          if (nextTabId === 'tracker') state.ui.filter = 'all';
         } else {
           const savedSub = state.ui.lastSubByTab[nextTabId] || '';
           const validSub = savedSub && findSub(nextTabId, savedSub) ? savedSub : '';
