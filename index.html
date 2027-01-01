@@ -90,7 +90,7 @@
         <div class="min-w-0">
           <div class="flex items-center gap-2 min-w-0">
             <h1 class="text-lg sm:text-xl font-extrabold text-slate-900 tracking-tight truncate">Task &amp; Habit Planner</h1>
-            <span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-red-100 text-red-800 border border-red-300 shrink-0" title="App version codename">Pomegranate</span>
+            <span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-green-100 text-green-800 border border-green-300 shrink-0" title="App version codename">Avocado</span>
           </div>
           <p class="text-[11px] text-slate-500 font-medium">3-level unified planner &bull; Private Drive Sync</p>
         </div>
@@ -2205,6 +2205,16 @@
       if (window.lucide) window.lucide.createIcons();
       updateDriveHeaderUI();
       updateBackupReminderUI();
+    updateDriveHeaderUI();
+    if (!hasValidDriveToken()) {
+      setTimeout(() => attemptSilentDriveReconnect(), 1500);
+    }
+    document.addEventListener('visibilitychange', () => {
+      if (!document.hidden) {
+        updateDriveHeaderUI();
+        if (!hasValidDriveToken()) attemptSilentDriveReconnect();
+      }
+    });
       ensureTimerLoop();
     }
 
@@ -2882,11 +2892,76 @@
     // =========================================================================
     // MANAGE, GITHUB UPLOAD BUTTON, BACKUP & GOOGLE DRIVE AUTO-SYNC
     // =========================================================================
+    const GDRIVE_TOKEN_KEY = 'hrp_gdrive_token_v1';
     let gdriveAccessToken = null;
+    let gdriveTokenExpiresAt = 0;
+    let gdriveSilentAttemptedAt = 0;
+
+    function loadStoredDriveToken() {
+      try {
+        const raw = localStorage.getItem(GDRIVE_TOKEN_KEY);
+        if (!raw) return;
+        const parsed = JSON.parse(raw);
+        if (parsed && parsed.accessToken && Number(parsed.expiresAt) > Date.now() + 60000) {
+          gdriveAccessToken = parsed.accessToken;
+          gdriveTokenExpiresAt = Number(parsed.expiresAt);
+        } else {
+          localStorage.removeItem(GDRIVE_TOKEN_KEY);
+        }
+      } catch (e) {}
+    }
+
+    function saveDriveToken(token, expiresInSec) {
+      const ttl = (Number(expiresInSec) || 3600) * 1000;
+      gdriveAccessToken = token || null;
+      gdriveTokenExpiresAt = token ? (Date.now() + ttl) : 0;
+      try {
+        if (token) {
+          localStorage.setItem(GDRIVE_TOKEN_KEY, JSON.stringify({ accessToken: token, expiresAt: gdriveTokenExpiresAt }));
+        } else {
+          localStorage.removeItem(GDRIVE_TOKEN_KEY);
+        }
+      } catch (e) {}
+    }
+
+    function hasValidDriveToken() {
+      if (!gdriveAccessToken) return false;
+      if (gdriveTokenExpiresAt && Date.now() >= gdriveTokenExpiresAt - 60000) {
+        saveDriveToken(null, 0);
+        return false;
+      }
+      return true;
+    }
+
+    async function attemptSilentDriveReconnect() {
+      if (!navigator.onLine) return;
+      if (!state.settings || !state.settings.gdriveAutoSync || !state.settings.gdriveClientId || !state.settings.gdriveFolderId) return;
+      if (hasValidDriveToken() && gdriveTokenExpiresAt - Date.now() > 5 * 60000) return;
+      if (Date.now() - gdriveSilentAttemptedAt < 60000) return;
+      gdriveSilentAttemptedAt = Date.now();
+      try {
+        await loadGoogleGisScript();
+        const tokenClient = google.accounts.oauth2.initTokenClient({
+          client_id: state.settings.gdriveClientId,
+          scope: 'https://www.googleapis.com/auth/drive.file',
+          error_callback: () => {},
+          callback: (resp) => {
+            if (resp && resp.access_token) {
+              saveDriveToken(resp.access_token, resp.expires_in);
+              updateDriveHeaderUI();
+              syncDriveNow(true);
+            }
+          }
+        });
+        tokenClient.requestAccessToken({ prompt: '' });
+      } catch (e) {}
+    }
+
+    loadStoredDriveToken();
     function updateDriveHeaderUI() {
       const lbl = document.getElementById('header-drive-label');
       const badge = document.getElementById('gdrive-badge');
-      const connected = !!(gdriveAccessToken && state.settings.gdriveFolderId);
+      const connected = !!(hasValidDriveToken() && state.settings.gdriveFolderId);
       if (lbl) lbl.textContent = !navigator.onLine ? 'Offline' : (connected ? 'Drive Synced' : 'Drive Off');
       if (badge) {
         badge.textContent = connected ? 'Connected' : 'Not connected';
@@ -3052,7 +3127,7 @@
           scope: 'https://www.googleapis.com/auth/drive.file',
           callback: (resp) => {
             if (resp && resp.access_token) {
-              gdriveAccessToken = resp.access_token;
+              saveDriveToken(resp.access_token, resp.expires_in);
               updateDriveHeaderUI();
               showToast('Google Drive connected!');
               document.getElementById('gdrive-msg').textContent = 'Connected! Tap Sync Now or Restore Drive.';
