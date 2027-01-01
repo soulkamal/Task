@@ -52,7 +52,7 @@
         <div class="min-w-0">
           <div class="flex items-center gap-2 min-w-0">
             <h1 class="text-lg sm:text-xl font-extrabold text-slate-900 tracking-tight truncate">Task &amp; Habit Planner</h1>
-            <span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-purple-100 text-purple-800 border border-purple-300 shrink-0" title="App version codename">Grape</span>
+            <span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-fuchsia-100 text-fuchsia-800 border border-fuchsia-300 shrink-0" title="App version codename">Plum</span>
           </div>
           <p class="text-[11px] text-slate-500 font-medium">3-level unified planner &bull; Private Drive Sync</p>
         </div>
@@ -399,9 +399,13 @@
         <button id="btn-export-csv" type="button" class="w-full flex items-center justify-between px-3 py-2 rounded-xl border border-indigo-200 bg-indigo-50/70 text-xs font-semibold text-indigo-800 hover:bg-indigo-100">
           <span>Export All Items &amp; Trackers (CSV / Excel)</span><i data-lucide="file-spreadsheet" class="w-4 h-4"></i>
         </button>
+        <label class="w-full flex items-center justify-between px-3 py-2 rounded-xl border border-indigo-200 bg-white text-xs font-semibold text-indigo-700 hover:bg-indigo-50 cursor-pointer">
+          <span>Import Items &amp; Trackers (CSV / Excel)</span><i data-lucide="file-up" class="w-4 h-4"></i>
+          <input id="input-import-csv" type="file" accept=".csv,text/csv,text/plain,.txt" class="hidden" />
+        </label>
         <label class="w-full flex items-center justify-between px-3 py-2 rounded-xl border border-slate-200 text-xs font-medium text-slate-700 hover:bg-slate-50 cursor-pointer">
-          <span>Restore from Backup (JSON — supports v4 &amp; v2)</span><i data-lucide="upload" class="w-4 h-4 text-slate-400"></i>
-          <input id="input-restore-json" type="file" accept="application/json,.json" class="hidden" />
+          <span>Restore from Backup (JSON / TXT — supports v4 &amp; v2)</span><i data-lucide="upload" class="w-4 h-4 text-slate-400"></i>
+          <input id="input-restore-json" type="file" accept="application/json,.json,text/plain,.txt" class="hidden" />
         </label>
         <div class="pt-2 border-t border-slate-100 space-y-2">
           <button id="btn-copy-backup" type="button" class="w-full flex items-center justify-between px-3 py-2 rounded-xl border border-slate-200 text-xs font-medium text-slate-700 hover:bg-slate-50">
@@ -3087,14 +3091,40 @@
 
     document.getElementById('btn-share-backup').addEventListener('click', async () => {
       const filename = getDownloadBackupFilename();
+      const jsonText = JSON.stringify(state, null, 2);
+      const fallbackDownload = (reason) => {
+        if (reason) showToast(reason);
+        document.getElementById('btn-download-json').click();
+      };
       try {
-        const file = new File([JSON.stringify(state, null, 2)], filename, { type: 'application/json' });
-        if (navigator.canShare && navigator.canShare({ files: [file] })) {
-          await navigator.share({ files: [file], title: filename });
-        } else {
-          document.getElementById('btn-download-json').click();
+        if (typeof File !== 'undefined' && navigator.share && navigator.canShare) {
+          // 1) Try native JSON file share (works on iOS Safari / supported browsers)
+          const jsonFile = new File([jsonText], filename, { type: 'application/json' });
+          if (navigator.canShare({ files: [jsonFile] })) {
+            await navigator.share({ files: [jsonFile], title: filename });
+            showToast('Backup shared!');
+            setLocalBackupStatus(`✅ Shared: ${filename}`, 'success');
+            return;
+          }
+          // 2) Android Chrome blocks application/json in Web Share API -> use text/plain .txt
+          const txtFilename = filename.replace(/\.json$/i, '.txt');
+          const txtFile = new File([jsonText], txtFilename, { type: 'text/plain' });
+          if (navigator.canShare({ files: [txtFile] })) {
+            await navigator.share({ files: [txtFile], title: txtFilename, text: 'Task & Habit Planner backup (JSON format inside .txt — restore directly via Manage > Restore from Backup).' });
+            showToast('Shared as .txt (restore directly in app!)');
+            setLocalBackupStatus(`✅ Shared as .txt: ${txtFilename}`, 'success');
+            return;
+          }
         }
-      } catch (e) { showToast('Share cancelled.'); }
+        fallbackDownload('File share not supported on this browser — downloading instead.');
+      } catch (e) {
+        if (e && e.name === 'AbortError') {
+          showToast('Share cancelled.');
+        } else {
+          console.error('Share backup error:', e);
+          fallbackDownload('Share unavailable — downloading backup instead.');
+        }
+      }
     });
     function applyImportedObject(obj) {
       const migrated = isLegacyState(obj) ? migrateLegacyState(obj) : obj;
@@ -3660,6 +3690,219 @@
       setTimeout(() => URL.revokeObjectURL(url), 1000);
       showToast(`Exported CSV: ${csvFilename}`);
       setLocalBackupStatus(`✅ Exported CSV: ${csvFilename}`, 'success');
+    });
+
+    // RFC-4180 CSV parser (handles UTF-8 BOM, quoted commas, escaped quotes, CRLF/LF)
+    function parseCsvRows(rawText) {
+      const text = String(rawText || '').replace(/^\uFEFF/, '');
+      const rows = [];
+      let row = [];
+      let field = '';
+      let inQuotes = false;
+      for (let i = 0; i < text.length; i++) {
+        const ch = text[i];
+        if (inQuotes) {
+          if (ch === '"') {
+            if (text[i + 1] === '"') { field += '"'; i++; }
+            else { inQuotes = false; }
+          } else {
+            field += ch;
+          }
+        } else {
+          if (ch === '"') {
+            inQuotes = true;
+          } else if (ch === ',') {
+            row.push(field);
+            field = '';
+          } else if (ch === '\r') {
+            if (text[i + 1] === '\n') i++;
+            row.push(field);
+            rows.push(row);
+            row = [];
+            field = '';
+          } else if (ch === '\n') {
+            row.push(field);
+            rows.push(row);
+            row = [];
+            field = '';
+          } else {
+            field += ch;
+          }
+        }
+      }
+      if (field.length > 0 || row.length > 0) {
+        row.push(field);
+        rows.push(row);
+      }
+      return rows.filter(r => r.some(c => String(c || '').trim() !== ''));
+    }
+
+    function importItemsFromCsv(rawText) {
+      const rows = parseCsvRows(rawText);
+      if (rows.length < 2) {
+        showToast('CSV is empty or missing data rows.');
+        return;
+      }
+      const headerMap = {};
+      rows[0].forEach((h, idx) => {
+        const key = String(h || '').trim().toLowerCase().replace(/\s+/g, ' ');
+        headerMap[key] = idx;
+      });
+      const col = (r, ...names) => {
+        for (const n of names) {
+          if (headerMap[n] !== undefined) return String(r[headerMap[n]] ?? '').trim();
+        }
+        return '';
+      };
+      if (headerMap['title'] === undefined) {
+        showToast('Invalid CSV: missing "Title" column.');
+        return;
+      }
+
+      const norm = (s) => String(s || '').trim().toLowerCase();
+      const isTruthy = (s) => ['yes', 'true', '1', 'y', 'done'].includes(norm(s));
+      const isValidDate = (s) => /^\d{4}-\d{2}-\d{2}$/.test(String(s || '').trim());
+      const validPriorities = ['Urgent', 'Important', 'Normal', 'Low'];
+      const nowIso = new Date().toISOString();
+
+      let added = 0;
+      let updated = 0;
+      let skipped = 0;
+
+      for (let i = 1; i < rows.length; i++) {
+        const r = rows[i];
+        const title = col(r, 'title');
+        if (!title) { skipped++; continue; }
+
+        const tabName = col(r, 'tab') || 'Imported';
+        const subName = col(r, 'sub-tab', 'subtab', 'sub tab');
+        const nestedName = col(r, 'nested');
+        const doneVal = isTruthy(col(r, 'done'));
+        const priRaw = col(r, 'priority');
+        const priMatch = validPriorities.find(p => norm(p) === norm(priRaw)) || 'Normal';
+        const dueRaw = col(r, 'due date', 'duedate');
+        const dueDate = isValidDate(dueRaw) ? dueRaw : '';
+        const trackedVal = isTruthy(col(r, 'tracked'));
+        const countRaw = parseInt(col(r, 'total count', 'count'), 10);
+        const trackCount = Number.isFinite(countRaw) && countRaw >= 0 ? countRaw : 0;
+        const lastRaw = col(r, 'last tracked date', 'lasttrackeddate');
+        const lastTrackedDate = isValidDate(lastRaw) ? lastRaw : '';
+        const datesRaw = col(r, 'logged dates', 'tracked dates');
+        const parsedDates = datesRaw
+          ? Array.from(new Set(datesRaw.split(/[|;,]/).map(d => d.trim()).filter(isValidDate))).sort()
+          : [];
+        const notes = col(r, 'notes');
+
+        // Ensure Tab
+        let tab = state.tabs.find(t => norm(t.name) === norm(tabName));
+        if (!tab) {
+          tab = { id: uid('tab'), name: tabName, viewMode: 'pills', subtabs: [] };
+          state.tabs.push(tab);
+        }
+
+        // Ensure Sub-Tab (optional)
+        let subId = null;
+        let sub = null;
+        if (subName) {
+          sub = (tab.subtabs || []).find(s => norm(s.name) === norm(subName));
+          if (!sub) {
+            sub = { id: uid('sub'), name: subName, viewMode: 'pills', nested: [] };
+            if (!Array.isArray(tab.subtabs)) tab.subtabs = [];
+            tab.subtabs.push(sub);
+          }
+          subId = sub.id;
+        }
+
+        // Ensure Nested (optional)
+        let nestedId = null;
+        if (nestedName && sub) {
+          if (!Array.isArray(sub.nested)) sub.nested = [];
+          let nested = sub.nested.find(n => norm(n.name) === norm(nestedName));
+          if (!nested) {
+            nested = { id: uid('nest'), name: nestedName };
+            sub.nested.push(nested);
+          }
+          nestedId = nested.id;
+        }
+
+        // Match existing item inside same Tab / Sub-Tab / Nested by title
+        const existing = state.items.find(it =>
+          it.tabId === tab.id &&
+          (it.subId || null) === subId &&
+          (it.nestedId || null) === nestedId &&
+          norm(it.title) === norm(title)
+        );
+
+        const isTracked = trackedVal || trackCount > 0 || !!lastTrackedDate || parsedDates.length > 0;
+
+        if (existing) {
+          existing.done = doneVal;
+          existing.priority = priMatch;
+          existing.dueDate = dueDate;
+          if (notes) existing.notes = notes;
+          if (isTracked) {
+            if (!existing.trackSince) existing.trackSince = nowIso;
+            existing.trackCount = Math.max(Number(existing.trackCount) || 0, trackCount);
+            const mergedDates = Array.from(new Set([
+              ...ensureTrackedDates(existing),
+              ...parsedDates,
+              ...(lastTrackedDate ? [lastTrackedDate] : [])
+            ])).filter(isValidDate).sort();
+            existing.trackedDates = mergedDates;
+            if (lastTrackedDate && (!existing.lastTrackedDate || lastTrackedDate > existing.lastTrackedDate)) {
+              existing.lastTrackedDate = lastTrackedDate;
+            } else if (mergedDates.length > 0 && !existing.lastTrackedDate) {
+              existing.lastTrackedDate = mergedDates[mergedDates.length - 1];
+            }
+          }
+          existing.updatedAt = nowIso;
+          updated++;
+        } else {
+          const initDates = Array.from(new Set([
+            ...parsedDates,
+            ...(lastTrackedDate ? [lastTrackedDate] : [])
+          ])).filter(isValidDate).sort();
+          state.items.push({
+            id: uid('item'),
+            tabId: tab.id,
+            subId,
+            nestedId,
+            title,
+            done: doneVal,
+            priority: priMatch,
+            dueDate,
+            today: false,
+            trackSince: isTracked ? nowIso : null,
+            trackCount: isTracked ? Math.max(trackCount, initDates.length > 0 && trackCount === 0 ? initDates.length : 0) : 0,
+            lastTrackedDate: isTracked ? (lastTrackedDate || (initDates.length ? initDates[initDates.length - 1] : null)) : null,
+            trackedDates: isTracked ? initDates : [],
+            notes,
+            updatedAt: nowIso
+          });
+          added++;
+        }
+      }
+
+      saveState(true);
+      render();
+      const msg = `✅ CSV Imported: ${added} added, ${updated} updated${skipped ? `, ${skipped} skipped` : ''}`;
+      showToast(msg);
+      setLocalBackupStatus(msg, 'success');
+    }
+
+    document.getElementById('input-import-csv').addEventListener('change', (e) => {
+      const file = e.target.files[0];
+      if (!file) return;
+      const r = new FileReader();
+      r.onload = () => {
+        try { importItemsFromCsv(r.result); }
+        catch (err) {
+          console.error('CSV import error:', err);
+          showToast('CSV import failed: ' + (err.message || 'unknown error'));
+        }
+      };
+      r.readAsText(file, 'utf-8');
+      e.target.value = '';
     });
 
     // Move Up / Move Down tracked item within its Main Tab
