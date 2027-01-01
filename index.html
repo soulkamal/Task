@@ -49,6 +49,19 @@
     html.dark-mode .filter-pill-idle { color: #cbd5e1 !important; }
     html.dark-mode .filter-pill-idle:hover { background-color: #1e293b !important; color: #f8fafc !important; }
     html.dark-mode .border-slate-200\/80 { border-color: #293548 !important; }
+    html.dark-mode select.prio-badge-urgent { background-color: #4c0519 !important; color: #fda4af !important; border-color: #f43f5e !important; }
+    html.dark-mode select.prio-badge-important { background-color: #451a03 !important; color: #fcd34d !important; border-color: #f59e0b !important; }
+    html.dark-mode select.prio-badge-low { background-color: #082f49 !important; color: #7dd3fc !important; border-color: #0ea5e9 !important; }
+    html.dark-mode select.prio-badge-normal { background-color: #1e293b !important; color: #cbd5e1 !important; border-color: #475569 !important; }
+    html.dark-mode select.prio-badge-urgent option,
+    html.dark-mode select.prio-badge-important option,
+    html.dark-mode select.prio-badge-low option,
+    html.dark-mode select.prio-badge-normal option { background-color: #0f172a; color: #f1f5f9; }
+    html.dark-mode .bg-rose-100.text-rose-800 { background-color: #4c0519 !important; color: #fda4af !important; border-color: #f43f5e !important; }
+    html.dark-mode .bg-amber-100.text-amber-900 { background-color: #451a03 !important; color: #fcd34d !important; border-color: #f59e0b !important; }
+    html.dark-mode .bg-slate-200,
+    html.dark-mode .bg-slate-200\/80,
+    html.dark-mode .bg-slate-200\/75 { background-color: #1e293b !important; color: #e2e8f0 !important; border-color: #334155 !important; }
   </style>
 </head>
 <body class="min-h-screen antialiased">
@@ -63,7 +76,7 @@
         <div class="min-w-0">
           <div class="flex items-center gap-2 min-w-0">
             <h1 class="text-lg sm:text-xl font-extrabold text-slate-900 tracking-tight truncate">Task &amp; Habit Planner</h1>
-            <span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-orange-100 text-orange-800 border border-orange-300 shrink-0" title="App version codename">Apricot</span>
+            <span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-teal-100 text-teal-800 border border-teal-300 shrink-0" title="App version codename">Coconut</span>
           </div>
           <p class="text-[11px] text-slate-500 font-medium">3-level unified planner &bull; Private Drive Sync</p>
         </div>
@@ -599,10 +612,10 @@
       return days !== null && days >= w;
     }
     function prioBadgeClass(p) {
-      if (p === 'Urgent') return 'bg-rose-100 text-rose-800 border-rose-300 font-bold';
-      if (p === 'Important') return 'bg-amber-100 text-amber-800 border-amber-300 font-bold';
-      if (p === 'Low') return 'bg-sky-50 text-sky-700 border-sky-200 font-semibold';
-      return 'bg-slate-100 text-slate-600 border-slate-200 font-medium';
+      if (p === 'Urgent') return 'prio-badge-urgent bg-rose-100 text-rose-800 border-rose-300 font-bold';
+      if (p === 'Important') return 'prio-badge-important bg-amber-100 text-amber-800 border-amber-300 font-bold';
+      if (p === 'Low') return 'prio-badge-low bg-sky-50 text-sky-700 border-sky-200 font-semibold';
+      return 'prio-badge-normal bg-slate-100 text-slate-600 border-slate-200 font-medium';
     }
     let toastTimer = null;
     function showToast(msg) {
