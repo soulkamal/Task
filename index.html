@@ -58,7 +58,7 @@
         <div class="min-w-0">
           <div class="flex items-center gap-2 min-w-0">
             <h1 class="text-lg sm:text-xl font-extrabold text-slate-900 tracking-tight truncate">Task &amp; Habit Planner</h1>
-            <span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-lime-100 text-lime-800 border border-lime-300 shrink-0" title="App version codename">Pear</span>
+            <span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-rose-100 text-rose-800 border border-rose-300 shrink-0" title="App version codename">Fig</span>
           </div>
           <p class="text-[11px] text-slate-500 font-medium">3-level unified planner &bull; Private Drive Sync</p>
         </div>
@@ -88,7 +88,7 @@
       </div>
     </header>
 
-    <!-- Level 1: Main Tabs Bar (Pinned Today/Tracker + Aligned 3-col Mobile Grid) -->
+    <!-- Level 1: Main Tabs Bar (Pinned Today/Tracker + Aligned 2-col Mobile Grid) -->
     <nav class="tab-box-main bg-white rounded-2xl border border-emerald-200 border-l-4 border-l-emerald-500 p-2.5 shadow-xs mb-3">
       <div id="main-tabs-bar" class="space-y-2"></div>
     </nav>
@@ -1286,7 +1286,7 @@
       `;
 
       if (!tabsCollapsed) {
-        html += `<div class="grid grid-cols-3 sm:grid-cols-4 gap-1.5">`;
+        html += `<div class="grid grid-cols-2 sm:grid-cols-4 gap-1.5">`;
         html += state.tabs.map(t => {
           const active = state.ui.activeTabId === t.id;
           const pend = state.items.filter(x => x.tabId === t.id && !x.done).length;
@@ -1340,7 +1340,7 @@
               Sub-Tabs (${(tab.subtabs || []).length})
             </span>
           </div>
-          <div class="grid grid-cols-3 sm:grid-cols-4 md:grid-cols-6 gap-1.5">
+          <div class="grid grid-cols-2 sm:grid-cols-4 md:grid-cols-6 gap-1.5">
             <button type="button" data-select-sub="" class="min-h-[36px] w-full flex items-center justify-center px-2 py-1.5 rounded-lg text-[11px] sm:text-xs font-semibold border transition ${!u.activeSubId ? 'bg-sky-600 text-white border-sky-600 shadow-xs ring-2 ring-sky-300/80' : 'tab-pill-idle bg-white text-slate-600 border-sky-200/80 hover:bg-sky-50'}">All</button>
             ${(tab.subtabs || []).map(sb => {
               const cnt = state.items.filter(x => x.tabId === tab.id && x.subId === sb.id && !x.done).length;
@@ -1364,7 +1364,7 @@
               <button type="button" data-action="delete-sub" class="p-1 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50" title="Delete sub-tab (history kept)"><i data-lucide="trash-2" class="w-3.5 h-3.5"></i></button>
             </div>
           </div>
-          <div class="grid grid-cols-4 sm:grid-cols-7 gap-1.5">
+          <div class="grid grid-cols-3 sm:grid-cols-7 gap-1.5">
             <button type="button" data-select-nested="" title="All in ${escapeHtml(activeSub.name)}" class="min-h-[34px] w-full flex items-center justify-center px-1.5 py-1 rounded-lg text-[11px] font-semibold border transition ${!u.activeNestedId ? 'bg-violet-600 text-white border-violet-600 shadow-xs ring-2 ring-violet-300/80' : 'tab-pill-idle bg-white text-slate-600 border-violet-200/80 hover:bg-violet-50'}"><span class="truncate">All</span></button>
             ${(activeSub.nested || []).map(n => {
               const cnt = state.items.filter(x => x.tabId === tab.id && x.subId === activeSub.id && x.nestedId === n.id && !x.done).length;
