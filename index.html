@@ -39,7 +39,7 @@
         <div class="min-w-0">
           <div class="flex items-center gap-2 min-w-0">
             <h1 class="text-lg sm:text-xl font-extrabold text-slate-900 tracking-tight truncate">Task &amp; Habit Planner</h1>
-            <span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-100 text-amber-800 border border-amber-300 shrink-0" title="App version codename">Peach</span>
+            <span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-teal-100 text-teal-800 border border-teal-300 shrink-0" title="App version codename">Melon</span>
           </div>
           <p class="text-[11px] text-slate-500 font-medium">3-level unified planner &bull; Private Drive Sync</p>
         </div>
@@ -97,6 +97,77 @@
     <i data-lucide="bot" class="w-4 h-4"></i>
     <span>Ask AI Helper</span>
   </button>
+
+  <!-- Tracker Undo Floating Bar -->
+  <div id="tracker-undo-bar" class="hidden fixed bottom-20 left-1/2 -translate-x-1/2 z-[75] flex items-center gap-3 px-4 py-2.5 rounded-2xl bg-slate-900 text-white text-xs font-semibold shadow-2xl border border-slate-700 max-w-[92vw]">
+    <span id="tracker-undo-text" class="truncate"></span>
+    <button id="btn-tracker-undo" type="button" class="px-3 py-1 rounded-xl bg-amber-400 text-slate-950 font-extrabold text-[11px] hover:bg-amber-300 shrink-0">Undo (-1)</button>
+  </div>
+
+  <!-- Tracker Monthly Calendar & Edit Values Modal -->
+  <div id="tracker-cal-modal" class="hidden fixed inset-0 z-[65] bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-3 sm:p-4">
+    <div class="bg-white rounded-2xl border border-slate-200 max-w-sm w-full p-4 sm:p-5 shadow-2xl max-h-[92vh] overflow-y-auto space-y-4">
+      <div class="flex items-start justify-between gap-2">
+        <div class="min-w-0">
+          <h3 id="tcal-title" class="text-base font-extrabold text-slate-900 truncate">Tracker Calendar</h3>
+          <div class="flex flex-wrap items-center gap-1.5 mt-1">
+            <span id="tcal-days-badge" class="px-2 py-0.5 rounded-md text-[11px] font-bold bg-slate-900 text-white"></span>
+            <span id="tcal-count-badge" class="px-2 py-0.5 rounded-md text-[11px] font-bold bg-emerald-100 text-emerald-800 border border-emerald-200"></span>
+          </div>
+        </div>
+        <button id="btn-close-tcal" type="button" class="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100 shrink-0" aria-label="Close">
+          <i data-lucide="x" class="w-4 h-4"></i>
+        </button>
+      </div>
+
+      <!-- Month Navigation -->
+      <div class="flex items-center justify-between bg-slate-50 border border-slate-200 rounded-xl px-2 py-1.5">
+        <button id="btn-tcal-prev" type="button" class="p-1.5 rounded-lg hover:bg-white text-slate-600 hover:text-slate-900 border border-transparent hover:border-slate-200">
+          <i data-lucide="chevron-left" class="w-4 h-4"></i>
+        </button>
+        <div id="tcal-month-label" class="text-sm font-bold text-slate-800"></div>
+        <button id="btn-tcal-next" type="button" class="p-1.5 rounded-lg hover:bg-white text-slate-600 hover:text-slate-900 border border-transparent hover:border-slate-200">
+          <i data-lucide="chevron-right" class="w-4 h-4"></i>
+        </button>
+      </div>
+
+      <!-- Weekday Headers + Grid -->
+      <div class="space-y-1.5">
+        <div class="grid grid-cols-7 gap-1 text-center text-[10px] font-bold text-slate-400 uppercase">
+          <div>Sun</div><div>Mon</div><div>Tue</div><div>Wed</div><div>Thu</div><div>Fri</div><div>Sat</div>
+        </div>
+        <div id="tcal-grid" class="grid grid-cols-7 gap-1"></div>
+        <p class="text-[10px] text-slate-500 text-center">Tap any date to add or remove a log for that day.</p>
+      </div>
+
+      <!-- Quick -1 / +1 & Edit Values -->
+      <div class="pt-3 border-t border-slate-200 space-y-3">
+        <div class="grid grid-cols-2 gap-2">
+          <button id="btn-tcal-minus" type="button" class="flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl border border-amber-300 bg-amber-50 text-amber-900 text-xs font-bold hover:bg-amber-100">
+            <i data-lucide="minus" class="w-3.5 h-3.5"></i><span>Undo / -1</span>
+          </button>
+          <button id="btn-tcal-plus" type="button" class="flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl border border-emerald-300 bg-emerald-50 text-emerald-900 text-xs font-bold hover:bg-emerald-100">
+            <i data-lucide="plus" class="w-3.5 h-3.5"></i><span>Log Today (+1)</span>
+          </button>
+        </div>
+
+        <div class="grid grid-cols-2 gap-2">
+          <div>
+            <label class="block text-[10px] font-bold text-slate-500 uppercase mb-1">Total Count</label>
+            <input id="tcal-input-count" type="number" min="0" step="1" class="w-full px-2.5 py-1.5 rounded-lg border border-slate-300 text-xs font-bold text-slate-800" />
+          </div>
+          <div>
+            <label class="block text-[10px] font-bold text-slate-500 uppercase mb-1">Last Tracked Date</label>
+            <input id="tcal-input-lastdate" type="date" class="w-full px-2 py-1.5 rounded-lg border border-slate-300 text-xs font-semibold text-slate-800" />
+          </div>
+        </div>
+        <div class="flex items-center gap-2">
+          <button id="btn-tcal-clear-date" type="button" class="px-2.5 py-2 rounded-xl border border-slate-200 text-slate-600 text-[11px] font-semibold hover:bg-slate-50 shrink-0">Clear Date</button>
+          <button id="btn-tcal-save" type="button" class="flex-1 px-3 py-2 rounded-xl bg-slate-900 text-white text-xs font-bold hover:bg-slate-800">Save Values</button>
+        </div>
+      </div>
+    </div>
+  </div>
 
   <!-- Toast Notification -->
   <div id="toast" class="hidden fixed bottom-36 right-4 sm:bottom-20 sm:right-5 z-[70] bg-slate-900 text-white text-xs font-medium px-4 py-2.5 rounded-xl shadow-lg max-w-xs"></div>
@@ -817,13 +888,51 @@
       }
     }
 
-    function mergeStates(local, remoteRaw) {
+    function mergeStates(local, remoteRaw, preferRemote = false) {
       const remote = isLegacyState(remoteRaw) ? migrateLegacyState(remoteRaw) : remoteRaw;
       if (!remote || remote.schemaVersion !== 2) return local;
       const mergeById = (a, b) => {
         const map = new Map();
-        (b || []).forEach(x => { if (x && x.id) map.set(x.id, x); });
-        (a || []).forEach(x => { if (x && x.id) map.set(x.id, x); });
+        if (preferRemote) {
+          (a || []).forEach(x => { if (x && x.id) map.set(x.id, x); });
+          (b || []).forEach(x => { if (x && x.id) map.set(x.id, x); });
+        } else {
+          (b || []).forEach(x => { if (x && x.id) map.set(x.id, x); });
+          (a || []).forEach(x => { if (x && x.id) map.set(x.id, x); });
+        }
+        return Array.from(map.values());
+      };
+      const mergeItems = (localItems, remoteItems) => {
+        const map = new Map();
+        if (preferRemote) {
+          (localItems || []).forEach(x => { if (x && x.id) map.set(x.id, x); });
+          (remoteItems || []).forEach(x => { if (x && x.id) map.set(x.id, x); });
+        } else {
+          (remoteItems || []).forEach(x => { if (x && x.id) map.set(x.id, x); });
+          (localItems || []).forEach(loc => {
+            if (!loc || !loc.id) return;
+            const rem = map.get(loc.id);
+            if (!rem) { map.set(loc.id, loc); return; }
+            const lTs = Number(loc.updatedAt) || 0;
+            const rTs = Number(rem.updatedAt) || 0;
+            if (rTs > lTs) { map.set(loc.id, rem); return; }
+            if (lTs > rTs) { map.set(loc.id, loc); return; }
+            // Preserve Drive tracker state when local copy has no tracker enabled and same/missing timestamp
+            const merged = { ...loc };
+            if (!loc.trackSince && rem.trackSince) {
+              merged.trackSince = true;
+              merged.trackColor = rem.trackColor || loc.trackColor;
+              merged.trackWarningDays = rem.trackWarningDays || loc.trackWarningDays;
+            }
+            if ((Number(rem.trackCount) || 0) > (Number(loc.trackCount) || 0)) {
+              merged.trackCount = rem.trackCount;
+            }
+            if (String(rem.lastTrackedDate || '') > String(loc.lastTrackedDate || '')) {
+              merged.lastTrackedDate = rem.lastTrackedDate;
+            }
+            map.set(loc.id, merged);
+          });
+        }
         return Array.from(map.values());
       };
       // Merge tabs deeply by id
@@ -855,7 +964,7 @@
         updatedAt: Date.now(),
         tabs: Array.from(tabMap.values()),
         groups: mergeById(local.groups, remote.groups),
-        items: mergeById(local.items, remote.items),
+        items: mergeItems(local.items, remote.items),
         history: mergeById(local.history, remote.history).sort((a, b) => String(b.date || '').localeCompare(String(a.date || ''))),
         ...(() => {
           const mergedStopped = {};
@@ -875,7 +984,9 @@
           return { activeTimers: mergedTimers, stoppedTimers: mergedStopped, activeTimer: null };
         })(),
         ui: local.ui,
-        settings: { ...(remote.settings || {}), ...(local.settings || {}) }
+        settings: preferRemote
+          ? { ...(local.settings || {}), ...(remote.settings || {}) }
+          : { ...(remote.settings || {}), ...(local.settings || {}) }
       };
     }
 
@@ -1409,6 +1520,9 @@
                         </div>
                       </div>
                       <div class="flex items-center gap-2 shrink-0">
+                        <button type="button" data-track-cal="${escapeHtml(it.id)}" class="p-2 rounded-xl text-slate-300 hover:text-white hover:bg-slate-800 transition" title="Calendar &amp; Edit Tracker">
+                          <i data-lucide="calendar-days" class="w-4 h-4"></i>
+                        </button>
                         <button type="button" data-edit-item="${escapeHtml(it.id)}" class="p-2 rounded-xl text-slate-400 hover:text-white hover:bg-slate-800 transition" title="Edit / Notes / Color">
                           <i data-lucide="file-text" class="w-4 h-4"></i>
                         </button>
@@ -2165,18 +2279,38 @@
         saveState(); render(); return;
       }
 
+      // Open Tracker Monthly Calendar & Value Editor
+      const calBtn = e.target.closest('[data-track-cal]');
+      if (calBtn) {
+        e.stopPropagation();
+        openTrackerCalendar(calBtn.dataset.trackCal);
+        return;
+      }
+
       // Tracker one-tap +1 occurrence / reset to TODAY
       const trkBtn = e.target.closest('[data-track-log]');
-      if (trkBtn && !e.target.closest('[data-edit-item]')) {
+      if (trkBtn && !e.target.closest('[data-edit-item]') && !e.target.closest('[data-track-cal]')) {
         e.stopPropagation();
         const it = state.items.find(x => x.id === trkBtn.dataset.trackLog);
         if (!it) return;
+        const prevSnap = {
+          trackCount: Number(it.trackCount) || 0,
+          lastTrackedDate: it.lastTrackedDate || '',
+          trackedDates: Array.isArray(it.trackedDates) ? [...it.trackedDates] : null,
+          histId: null
+        };
         const dt = getLocalDateStr();
+        it.trackedDates = ensureTrackedDates(it);
+        it.trackedDates.push(dt);
+        it.trackedDates.sort();
         it.trackCount = (Number(it.trackCount) || 0) + 1;
         it.lastTrackedDate = dt;
+        it.updatedAt = Date.now();
         const bc = getBreadcrumb(it.tabId, it.subId, it.nestedId);
+        const hId = uid('hist');
+        prevSnap.histId = hId;
         state.history.unshift({
-          id: uid('hist'),
+          id: hId,
           itemId: it.id,
           tabId: it.tabId, subId: it.subId, nestedId: it.nestedId,
           tabName: bc.tabName, subName: bc.subName, nestedName: bc.nestedName,
@@ -2188,7 +2322,7 @@
           notes: it.notes || ''
         });
         saveState(); render();
-        showToast(`Logged! ${it.title} (×${it.trackCount})`);
+        showTrackerUndoBar(it.id, prevSnap, `Logged: ${it.title} (×${it.trackCount})`);
         return;
       }
 
@@ -2609,7 +2743,7 @@
         if (!res.ok) throw new Error('Download failed.');
         const remote = await res.json();
         if (!silent) {
-          state = mergeStates(state, remote);
+          state = mergeStates(state, remote, true);
           saveState(true);
           render();
           msg.textContent = 'Restored & merged from Google Drive!';
@@ -3112,6 +3246,233 @@
 
     // Boot
     render();
+  
+    // =========================================================================
+    // TRACKER UNDO BAR + MONTHLY CALENDAR & VALUE EDITOR
+    // =========================================================================
+    function ensureTrackedDates(it) {
+      if (Array.isArray(it.trackedDates)) {
+        return it.trackedDates.filter(d => /^\d{4}-\d{2}-\d{2}$/.test(String(d))).sort();
+      }
+      // Backward compatibility: seed from lastTrackedDate if present
+      if (it.lastTrackedDate && /^\d{4}-\d{2}-\d{2}$/.test(String(it.lastTrackedDate))) {
+        return [String(it.lastTrackedDate)];
+      }
+      return [];
+    }
+
+    function syncTrackerLastDateFromDates(it) {
+      const dates = ensureTrackedDates(it);
+      it.trackedDates = dates;
+      it.lastTrackedDate = dates.length > 0 ? dates[dates.length - 1] : '';
+    }
+
+    let trackerUndoTimer = null;
+    let pendingTrackerUndo = null;
+
+    function showTrackerUndoBar(itemId, prevSnap, label) {
+      const bar = document.getElementById('tracker-undo-bar');
+      const txt = document.getElementById('tracker-undo-text');
+      if (!bar || !txt) return;
+      pendingTrackerUndo = { itemId, prevSnap };
+      txt.textContent = label;
+      bar.classList.remove('hidden');
+      clearTimeout(trackerUndoTimer);
+      trackerUndoTimer = setTimeout(() => {
+        bar.classList.add('hidden');
+        pendingTrackerUndo = null;
+      }, 7000);
+    }
+
+    document.getElementById('btn-tracker-undo').addEventListener('click', () => {
+      if (!pendingTrackerUndo) return;
+      const { itemId, prevSnap } = pendingTrackerUndo;
+      const it = state.items.find(x => x.id === itemId);
+      if (it) {
+        it.trackCount = prevSnap.trackCount;
+        it.lastTrackedDate = prevSnap.lastTrackedDate;
+        if (prevSnap.trackedDates !== null) it.trackedDates = prevSnap.trackedDates;
+        else delete it.trackedDates;
+        it.updatedAt = Date.now();
+        if (prevSnap.histId) {
+          state.history = state.history.filter(h => h.id !== prevSnap.histId);
+        }
+        saveState();
+        render();
+        showToast(`Undid tap on "${it.title}" (×${it.trackCount})`);
+      }
+      pendingTrackerUndo = null;
+      clearTimeout(trackerUndoTimer);
+      document.getElementById('tracker-undo-bar').classList.add('hidden');
+    });
+
+    let activeTcalItemId = null;
+    let activeTcalYear = new Date().getFullYear();
+    let activeTcalMonth = new Date().getMonth(); // 0..11
+
+    function openTrackerCalendar(itemId) {
+      const it = state.items.find(x => x.id === itemId);
+      if (!it) return;
+      activeTcalItemId = itemId;
+      // Start on month of lastTrackedDate if valid, else current month
+      const now = new Date();
+      if (it.lastTrackedDate && /^\d{4}-\d{2}-\d{2}$/.test(it.lastTrackedDate)) {
+        const [yy, mm] = it.lastTrackedDate.split('-').map(Number);
+        activeTcalYear = yy;
+        activeTcalMonth = mm - 1;
+      } else {
+        activeTcalYear = now.getFullYear();
+        activeTcalMonth = now.getMonth();
+      }
+      renderTrackerCalendar();
+      document.getElementById('tracker-cal-modal').classList.remove('hidden');
+      if (window.lucide) lucide.createIcons();
+    }
+
+    function renderTrackerCalendar() {
+      const it = state.items.find(x => x.id === activeTcalItemId);
+      if (!it) return;
+      document.getElementById('tcal-title').textContent = it.title;
+      document.getElementById('tcal-days-badge').textContent = formatDaysAgo(it);
+      const count = Number(it.trackCount) || 0;
+      document.getElementById('tcal-count-badge').textContent = `×${count} total`;
+      document.getElementById('tcal-input-count').value = count;
+      document.getElementById('tcal-input-lastdate').value = it.lastTrackedDate || '';
+
+      const monthDate = new Date(activeTcalYear, activeTcalMonth, 1);
+      const monthName = monthDate.toLocaleString(undefined, { month: 'long', year: 'numeric' });
+      document.getElementById('tcal-month-label').textContent = monthName;
+
+      // Count occurrences per YYYY-MM-DD
+      const dateCounts = {};
+      ensureTrackedDates(it).forEach(d => { dateCounts[d] = (dateCounts[d] || 0) + 1; });
+
+      const firstDow = monthDate.getDay();
+      const daysInMonth = new Date(activeTcalYear, activeTcalMonth + 1, 0).getDate();
+      const todayStr = getLocalDateStr();
+
+      const cells = [];
+      for (let i = 0; i < firstDow; i++) {
+        cells.push('<div></div>');
+      }
+      for (let day = 1; day <= daysInMonth; day++) {
+        const ds = `${activeTcalYear}-${String(activeTcalMonth + 1).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
+        const c = dateCounts[ds] || 0;
+        const isToday = ds === todayStr;
+        let cls = 'bg-slate-50 text-slate-700 border-slate-200 hover:bg-slate-100';
+        if (c > 0) cls = 'bg-emerald-600 text-white border-emerald-700 font-extrabold shadow-xs hover:bg-emerald-700';
+        const ring = isToday ? ' ring-2 ring-slate-900 ring-offset-1' : '';
+        cells.push(`
+          <button type="button" data-tcal-day="${ds}" class="h-10 rounded-xl border text-xs flex flex-col items-center justify-center leading-none transition ${cls}${ring}">
+            <span>${day}</span>
+            ${c > 1 ? `<span class="text-[9px] opacity-90 mt-0.5">×${c}</span>` : (c === 1 ? '<span class="w-1 h-1 rounded-full bg-white/90 mt-0.5"></span>' : '')}
+          </button>
+        `);
+      }
+      document.getElementById('tcal-grid').innerHTML = cells.join('');
+    }
+
+    document.getElementById('btn-close-tcal').addEventListener('click', () => {
+      document.getElementById('tracker-cal-modal').classList.add('hidden');
+      activeTcalItemId = null;
+    });
+    document.getElementById('tracker-cal-modal').addEventListener('click', (e) => {
+      if (e.target.id === 'tracker-cal-modal') {
+        document.getElementById('tracker-cal-modal').classList.add('hidden');
+        activeTcalItemId = null;
+      }
+    });
+    document.getElementById('btn-tcal-prev').addEventListener('click', () => {
+      activeTcalMonth--;
+      if (activeTcalMonth < 0) { activeTcalMonth = 11; activeTcalYear--; }
+      renderTrackerCalendar();
+    });
+    document.getElementById('btn-tcal-next').addEventListener('click', () => {
+      activeTcalMonth++;
+      if (activeTcalMonth > 11) { activeTcalMonth = 0; activeTcalYear++; }
+      renderTrackerCalendar();
+    });
+    document.getElementById('tcal-grid').addEventListener('click', (e) => {
+      const btn = e.target.closest('[data-tcal-day]');
+      if (!btn || !activeTcalItemId) return;
+      const ds = btn.dataset.tcalDay;
+      const it = state.items.find(x => x.id === activeTcalItemId);
+      if (!it) return;
+      const dates = ensureTrackedDates(it);
+      const idx = dates.lastIndexOf(ds);
+      if (idx >= 0) {
+        // Remove one log for that day
+        dates.splice(idx, 1);
+        it.trackedDates = dates;
+        it.trackCount = Math.max(0, (Number(it.trackCount) || 0) - 1);
+        syncTrackerLastDateFromDates(it);
+        showToast(`Removed log on ${ds}`);
+      } else {
+        // Add log for that day
+        dates.push(ds);
+        dates.sort();
+        it.trackedDates = dates;
+        it.trackCount = (Number(it.trackCount) || 0) + 1;
+        syncTrackerLastDateFromDates(it);
+        showToast(`Added log on ${ds}`);
+      }
+      it.updatedAt = Date.now();
+      saveState();
+      render();
+      renderTrackerCalendar();
+    });
+    document.getElementById('btn-tcal-minus').addEventListener('click', () => {
+      const it = state.items.find(x => x.id === activeTcalItemId);
+      if (!it) return;
+      const dates = ensureTrackedDates(it);
+      if (dates.length > 0) dates.pop();
+      it.trackedDates = dates;
+      it.trackCount = Math.max(0, (Number(it.trackCount) || 0) - 1);
+      syncTrackerLastDateFromDates(it);
+      it.updatedAt = Date.now();
+      saveState();
+      render();
+      renderTrackerCalendar();
+      showToast(`Count reduced to ×${it.trackCount}`);
+    });
+    document.getElementById('btn-tcal-plus').addEventListener('click', () => {
+      const it = state.items.find(x => x.id === activeTcalItemId);
+      if (!it) return;
+      const dt = getLocalDateStr();
+      const dates = ensureTrackedDates(it);
+      dates.push(dt);
+      dates.sort();
+      it.trackedDates = dates;
+      it.trackCount = (Number(it.trackCount) || 0) + 1;
+      it.lastTrackedDate = dt;
+      it.updatedAt = Date.now();
+      saveState();
+      render();
+      renderTrackerCalendar();
+      showToast(`Logged today! ×${it.trackCount}`);
+    });
+    document.getElementById('btn-tcal-clear-date').addEventListener('click', () => {
+      document.getElementById('tcal-input-lastdate').value = '';
+    });
+    document.getElementById('btn-tcal-save').addEventListener('click', () => {
+      const it = state.items.find(x => x.id === activeTcalItemId);
+      if (!it) return;
+      const newCount = Math.max(0, Math.floor(Number(document.getElementById('tcal-input-count').value) || 0));
+      const newDate = (document.getElementById('tcal-input-lastdate').value || '').trim();
+      it.trackCount = newCount;
+      it.lastTrackedDate = newDate;
+      it.trackedDates = ensureTrackedDates(it);
+      if (newDate && !it.trackedDates.includes(newDate)) {
+        it.trackedDates.push(newDate);
+        it.trackedDates.sort();
+      }
+      it.updatedAt = Date.now();
+      saveState();
+      render();
+      renderTrackerCalendar();
+      showToast(`Saved tracker values for "${it.title}"`);
+    });
+
   </script>
 </body>
 </html>
