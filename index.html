@@ -80,7 +80,7 @@
         <div class="min-w-0">
           <div class="flex items-center gap-2 min-w-0">
             <h1 class="text-lg sm:text-xl font-extrabold text-slate-900 tracking-tight truncate">Task &amp; Habit Planner</h1>
-            <span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-indigo-100 text-indigo-800 border border-indigo-300 shrink-0" title="App version codename">Blueberry</span>
+            <span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-violet-100 text-violet-800 border border-violet-300 shrink-0" title="App version codename">Mulberry</span>
           </div>
           <p class="text-[11px] text-slate-500 font-medium">3-level unified planner &bull; Private Drive Sync</p>
         </div>
@@ -239,6 +239,14 @@
           </button>
           <button id="btn-tcal-move-down" type="button" class="flex items-center justify-center gap-1 px-2.5 py-1.5 rounded-xl border border-slate-200 bg-slate-50 text-slate-700 text-[11px] font-bold hover:bg-slate-100">
             <i data-lucide="arrow-down" class="w-3.5 h-3.5"></i><span>Move Down</span>
+          </button>
+        </div>
+        <div class="grid grid-cols-2 gap-2 pt-2 border-t border-slate-100">
+          <button id="btn-tcal-untrack" type="button" class="flex items-center justify-center gap-1 px-2.5 py-2 rounded-xl border border-amber-300 bg-amber-50 text-amber-900 text-[11px] font-bold hover:bg-amber-100">
+            <i data-lucide="eye-off" class="w-3.5 h-3.5"></i><span>Remove from Tracker</span>
+          </button>
+          <button id="btn-tcal-delete" type="button" class="flex items-center justify-center gap-1 px-2.5 py-2 rounded-xl border border-rose-300 bg-rose-50 text-rose-800 text-[11px] font-bold hover:bg-rose-100">
+            <i data-lucide="trash-2" class="w-3.5 h-3.5"></i><span>Delete Item</span>
           </button>
         </div>
       </div>
@@ -4052,6 +4060,35 @@
     });
     document.getElementById('btn-tcal-move-down').addEventListener('click', () => {
       if (activeTcalItemId) moveTrackerItemOrder(activeTcalItemId, 1);
+    });
+    document.getElementById('btn-tcal-untrack').addEventListener('click', () => {
+      const it = state.items.find(x => x.id === activeTcalItemId);
+      if (!it) return;
+      it.trackSince = false;
+      saveState();
+      document.getElementById('tracker-cal-modal').classList.add('hidden');
+      activeTcalItemId = null;
+      render();
+      showToast('Removed from Tracker (task kept in its tab).');
+    });
+    document.getElementById('btn-tcal-delete').addEventListener('click', () => {
+      const targetId = activeTcalItemId;
+      const it = state.items.find(x => x.id === targetId);
+      if (!it) return;
+      openConfirmModal('Delete Tracked Item?', `Delete "${it.title}" completely? Any history notes will be kept.`, () => {
+        if (it.notes) {
+          state.history.forEach(h => { if (h.itemId === it.id && !h.notes) h.notes = it.notes; });
+        }
+        state.items = state.items.filter(x => x.id !== targetId);
+        state.activeTimers = getActiveTimers().filter(t => t.itemId !== targetId);
+        if (!state.stoppedTimers || typeof state.stoppedTimers !== 'object') state.stoppedTimers = {};
+        state.stoppedTimers[targetId] = Date.now();
+        document.getElementById('tracker-cal-modal').classList.add('hidden');
+        activeTcalItemId = null;
+        saveState();
+        render();
+        showToast('Tracked item deleted (history notes kept).');
+      });
     });
 
   
