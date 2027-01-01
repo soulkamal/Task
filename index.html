@@ -90,7 +90,7 @@
         <div class="min-w-0">
           <div class="flex items-center gap-2 min-w-0">
             <h1 class="text-lg sm:text-xl font-extrabold text-slate-900 tracking-tight truncate">Task &amp; Habit Planner</h1>
-            <span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-yellow-100 text-yellow-800 border border-yellow-300 shrink-0" title="App version codename">Starfruit</span>
+            <span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-red-100 text-red-800 border border-red-300 shrink-0" title="App version codename">Pomegranate</span>
           </div>
           <p class="text-[11px] text-slate-500 font-medium">3-level unified planner &bull; Private Drive Sync</p>
         </div>
@@ -264,10 +264,10 @@
   </div>
 
   <!-- Toast Notification -->
-  <div id="toast" class="hidden fixed bottom-36 right-4 sm:bottom-20 sm:right-5 z-[70] bg-slate-900 text-white text-xs font-medium px-4 py-2.5 rounded-xl shadow-lg max-w-xs"></div>
+  <div id="toast" class="hidden fixed bottom-36 right-4 sm:bottom-20 sm:right-5 z-[90] bg-slate-900 text-white text-xs font-medium px-4 py-2.5 rounded-xl shadow-lg max-w-xs"></div>
 
   <!-- Node / Group Name Modal (Create & Rename for L1, L2, L3, Groups) -->
-  <div id="node-modal" class="hidden fixed inset-0 z-50 bg-slate-900/45 backdrop-blur-xs flex items-center justify-center p-4">
+  <div id="node-modal" class="hidden fixed inset-0 z-[75] bg-slate-900/45 backdrop-blur-xs flex items-center justify-center p-4">
     <div class="bg-white rounded-2xl border border-slate-200 max-w-sm w-full p-5 shadow-xl">
       <div class="flex items-center justify-between mb-2">
         <h3 id="node-modal-title" class="text-base font-bold text-slate-900">Create Tab</h3>
@@ -283,7 +283,7 @@
   </div>
 
   <!-- Confirm Modal (No native confirm/alert/prompt) -->
-  <div id="confirm-modal" class="hidden fixed inset-0 z-50 bg-slate-900/45 backdrop-blur-xs flex items-center justify-center p-4">
+  <div id="confirm-modal" class="hidden fixed inset-0 z-[80] bg-slate-900/45 backdrop-blur-xs flex items-center justify-center p-4">
     <div class="bg-white rounded-2xl border border-slate-200 max-w-sm w-full p-5 shadow-xl">
       <h3 id="confirm-modal-title" class="text-base font-bold text-slate-900 mb-1.5">Confirm Action</h3>
       <p id="confirm-modal-msg" class="text-xs text-slate-600 leading-relaxed mb-4"></p>
@@ -1072,10 +1072,28 @@
           existing.subtabs = Array.from(subMap.values());
         }
       });
+      const mergedDeletedNodes = {};
+      const lDel = (local.deletedNodes && typeof local.deletedNodes === 'object') ? local.deletedNodes : {};
+      const rDel = (remote.deletedNodes && typeof remote.deletedNodes === 'object') ? remote.deletedNodes : {};
+      new Set([...Object.keys(lDel), ...Object.keys(rDel)]).forEach(k => {
+        mergedDeletedNodes[k] = Math.max(Number(lDel[k]) || 0, Number(rDel[k]) || 0);
+      });
+      const finalTabs = Array.from(tabMap.values())
+        .filter(t => !mergedDeletedNodes[t.id])
+        .map(t => ({
+          ...t,
+          subtabs: (t.subtabs || [])
+            .filter(sb => !mergedDeletedNodes[sb.id])
+            .map(sb => ({
+              ...sb,
+              nested: (sb.nested || []).filter(n => !mergedDeletedNodes[n.id])
+            }))
+        }));
       return {
         schemaVersion: 2,
         updatedAt: Date.now(),
-        tabs: Array.from(tabMap.values()),
+        deletedNodes: mergedDeletedNodes,
+        tabs: finalTabs,
         groups: mergeById(local.groups, remote.groups),
         items: mergeItems(local.items, remote.items),
         history: mergeById(local.history, remote.history).sort((a, b) => String(b.date || '').localeCompare(String(a.date || ''))),
@@ -2732,6 +2750,8 @@
         openConfirmModal(`Delete "${curTab.name}"?`, 'Active items in this tab will be removed, while all History logs and notes are preserved safely.', () => {
           state.items = state.items.filter(x => x.tabId !== curTab.id);
           state.groups = state.groups.filter(x => x.tabId !== curTab.id);
+          if (!state.deletedNodes || typeof state.deletedNodes !== 'object') state.deletedNodes = {};
+          state.deletedNodes[curTab.id] = Date.now();
           state.tabs = state.tabs.filter(x => x.id !== curTab.id);
           state.ui.activeTabId = state.tabs[0] ? state.tabs[0].id : 'today';
           state.ui.activeSubId = ''; state.ui.activeNestedId = '';
@@ -2758,6 +2778,8 @@
       } else if (a === 'delete-sub' && curTab && curSub) {
         openConfirmModal(`Delete "${curSub.name}"?`, 'Active items move safely or clear while all History logs remain intact.', () => {
           state.items = state.items.filter(x => !(x.tabId === curTab.id && x.subId === curSub.id));
+          if (!state.deletedNodes || typeof state.deletedNodes !== 'object') state.deletedNodes = {};
+          state.deletedNodes[curSub.id] = Date.now();
           curTab.subtabs = curTab.subtabs.filter(s => s.id !== curSub.id);
           if (state.ui.lastSubByTab) delete state.ui.lastSubByTab[curTab.id];
           if (state.ui.lastNestedBySub) delete state.ui.lastNestedBySub[curSub.id];
@@ -2782,6 +2804,8 @@
       } else if (a === 'delete-nested' && curSub && curNest) {
         openConfirmModal(`Delete "${curNest.name}"?`, 'History logs & notes stay safely preserved.', () => {
           state.items = state.items.filter(x => !(x.subId === curSub.id && x.nestedId === curNest.id));
+          if (!state.deletedNodes || typeof state.deletedNodes !== 'object') state.deletedNodes = {};
+          state.deletedNodes[curNest.id] = Date.now();
           curSub.nested = curSub.nested.filter(n => n.id !== curNest.id);
           state.ui.activeNestedId = '';
           saveState(); render(); showToast('Nested tab deleted (history preserved).');
