@@ -25,6 +25,19 @@
     .chart-box { position: relative; height: 220px; width: 100%; }
     .hidden { display: none !important; }
     button { cursor: pointer; }
+    /* Dark Mode Overrides */
+    html.dark-mode, html.dark-mode body { background: #0b1120 !important; color: #e2e8f0 !important; }
+    html.dark-mode .bg-white { background-color: #131c31 !important; color: #e2e8f0; }
+    html.dark-mode .bg-slate-50, html.dark-mode .bg-slate-50\/70, html.dark-mode .bg-slate-50\/80 { background-color: #0f172a !important; }
+    html.dark-mode .bg-slate-100 { background-color: #1e293b !important; }
+    html.dark-mode .border-slate-200, html.dark-mode .border-slate-200\/90, html.dark-mode .border-slate-100, html.dark-mode .border-slate-300 { border-color: #293548 !important; }
+    html.dark-mode .text-slate-900, html.dark-mode .text-slate-800 { color: #f1f5f9 !important; }
+    html.dark-mode .text-slate-700, html.dark-mode .text-slate-600 { color: #cbd5e1 !important; }
+    html.dark-mode .text-slate-500, html.dark-mode .text-slate-400 { color: #94a3b8 !important; }
+    html.dark-mode input, html.dark-mode select, html.dark-mode textarea { background-color: #0f172a !important; color: #f1f5f9 !important; border-color: #334155 !important; }
+    html.dark-mode nav.bg-white, html.dark-mode header.bg-white { background-color: #131c31 !important; }
+    html.dark-mode .hover\:bg-slate-50:hover, html.dark-mode .hover\:bg-slate-100:hover { background-color: #1e293b !important; }
+    html.dark-mode #tracker-cal-modal > div, html.dark-mode #manage-modal > div { background-color: #131c31 !important; border-color: #293548 !important; }
   </style>
 </head>
 <body class="min-h-screen antialiased">
@@ -39,7 +52,7 @@
         <div class="min-w-0">
           <div class="flex items-center gap-2 min-w-0">
             <h1 class="text-lg sm:text-xl font-extrabold text-slate-900 tracking-tight truncate">Task &amp; Habit Planner</h1>
-            <span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-teal-100 text-teal-800 border border-teal-300 shrink-0" title="App version codename">Melon</span>
+            <span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-purple-100 text-purple-800 border border-purple-300 shrink-0" title="App version codename">Grape</span>
           </div>
           <p class="text-[11px] text-slate-500 font-medium">3-level unified planner &bull; Private Drive Sync</p>
         </div>
@@ -58,6 +71,9 @@
         <button id="btn-header-github" type="button" class="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-semibold bg-white border border-slate-200 text-slate-700 hover:bg-slate-50 transition shadow-xs" title="Open GitHub upload page">
           <i data-lucide="upload-cloud" class="w-3.5 h-3.5 text-slate-700"></i>
           <span>GitHub</span>
+        </button>
+        <button id="btn-toggle-dark" type="button" class="inline-flex items-center justify-center p-1.5 rounded-lg bg-white border border-slate-200 text-slate-700 hover:bg-slate-50 transition shadow-xs" title="Toggle Dark Mode" aria-label="Toggle Dark Mode">
+          <i id="dark-mode-icon" data-lucide="moon" class="w-3.5 h-3.5 text-slate-600"></i>
         </button>
         <button id="btn-open-manage" type="button" class="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-semibold bg-white border border-slate-200 text-slate-700 hover:bg-slate-50 transition shadow-xs">
           <i data-lucide="sliders-horizontal" class="w-3.5 h-3.5 text-slate-500"></i>
@@ -120,6 +136,22 @@
         </button>
       </div>
 
+      <!-- Monthly & Streak Stats -->
+      <div class="grid grid-cols-3 gap-2">
+        <div class="bg-emerald-50 border border-emerald-200 rounded-xl p-2 text-center">
+          <div id="tcal-stat-month" class="text-sm font-extrabold text-emerald-800">0</div>
+          <div class="text-[9px] font-bold uppercase tracking-wide text-emerald-700">This Month</div>
+        </div>
+        <div class="bg-sky-50 border border-sky-200 rounded-xl p-2 text-center">
+          <div id="tcal-stat-gap" class="text-sm font-extrabold text-sky-800">&mdash;</div>
+          <div class="text-[9px] font-bold uppercase tracking-wide text-sky-700">Avg Gap</div>
+        </div>
+        <div class="bg-amber-50 border border-amber-200 rounded-xl p-2 text-center">
+          <div id="tcal-stat-streak" class="text-sm font-extrabold text-amber-800">0d</div>
+          <div class="text-[9px] font-bold uppercase tracking-wide text-amber-700">Streak</div>
+        </div>
+      </div>
+
       <!-- Month Navigation -->
       <div class="flex items-center justify-between bg-slate-50 border border-slate-200 rounded-xl px-2 py-1.5">
         <button id="btn-tcal-prev" type="button" class="p-1.5 rounded-lg hover:bg-white text-slate-600 hover:text-slate-900 border border-transparent hover:border-slate-200">
@@ -164,6 +196,14 @@
         <div class="flex items-center gap-2">
           <button id="btn-tcal-clear-date" type="button" class="px-2.5 py-2 rounded-xl border border-slate-200 text-slate-600 text-[11px] font-semibold hover:bg-slate-50 shrink-0">Clear Date</button>
           <button id="btn-tcal-save" type="button" class="flex-1 px-3 py-2 rounded-xl bg-slate-900 text-white text-xs font-bold hover:bg-slate-800">Save Values</button>
+        </div>
+        <div class="grid grid-cols-2 gap-2 pt-1">
+          <button id="btn-tcal-move-up" type="button" class="flex items-center justify-center gap-1 px-2.5 py-1.5 rounded-xl border border-slate-200 bg-slate-50 text-slate-700 text-[11px] font-bold hover:bg-slate-100">
+            <i data-lucide="arrow-up" class="w-3.5 h-3.5"></i><span>Move Up</span>
+          </button>
+          <button id="btn-tcal-move-down" type="button" class="flex items-center justify-center gap-1 px-2.5 py-1.5 rounded-xl border border-slate-200 bg-slate-50 text-slate-700 text-[11px] font-bold hover:bg-slate-100">
+            <i data-lucide="arrow-down" class="w-3.5 h-3.5"></i><span>Move Down</span>
+          </button>
         </div>
       </div>
     </div>
@@ -356,6 +396,9 @@
           <span>Download / Save Backup (JSON)</span><i data-lucide="download" class="w-4 h-4 text-slate-400"></i>
         </button>
         <p id="local-backup-msg" class="hidden px-2.5 py-2 rounded-lg text-[11px] font-medium border break-all" role="status" aria-live="polite"></p>
+        <button id="btn-export-csv" type="button" class="w-full flex items-center justify-between px-3 py-2 rounded-xl border border-indigo-200 bg-indigo-50/70 text-xs font-semibold text-indigo-800 hover:bg-indigo-100">
+          <span>Export All Items &amp; Trackers (CSV / Excel)</span><i data-lucide="file-spreadsheet" class="w-4 h-4"></i>
+        </button>
         <label class="w-full flex items-center justify-between px-3 py-2 rounded-xl border border-slate-200 text-xs font-medium text-slate-700 hover:bg-slate-50 cursor-pointer">
           <span>Restore from Backup (JSON — supports v4 &amp; v2)</span><i data-lucide="upload" class="w-4 h-4 text-slate-400"></i>
           <input id="input-restore-json" type="file" accept="application/json,.json" class="hidden" />
@@ -1469,9 +1512,43 @@
       const allCollapsed = !q && tabNames.length > 0 && tabNames.every(n => !!collapsed[n]);
       const anyCollapsed = !q && tabNames.some(n => !!collapsed[n]);
 
+      const sortMode = (state.ui && state.ui.trackerSort) || 'default';
+      byTab.forEach((arr) => {
+        if (sortMode === 'oldest') {
+          arr.sort((a, b) => {
+            const da = getDaysSince(a.lastTrackedDate);
+            const db = getDaysSince(b.lastTrackedDate);
+            const va = da === null ? 999999 : da;
+            const vb = db === null ? 999999 : db;
+            return vb - va;
+          });
+        } else if (sortMode === 'recent') {
+          arr.sort((a, b) => {
+            const da = getDaysSince(a.lastTrackedDate);
+            const db = getDaysSince(b.lastTrackedDate);
+            const va = da === null ? 999999 : da;
+            const vb = db === null ? 999999 : db;
+            return va - vb;
+          });
+        } else if (sortMode === 'az') {
+          arr.sort((a, b) => String(a.title || '').localeCompare(String(b.title || '')));
+        } else if (sortMode === 'count') {
+          arr.sort((a, b) => (Number(b.trackCount) || 0) - (Number(a.trackCount) || 0));
+        }
+      });
+
       const controlsHtml = `
-        <div class="flex items-center justify-between gap-2 px-1">
-          <span class="text-[11px] font-bold text-slate-500">${tracked.length} item${tracked.length === 1 ? '' : 's'} &bull; ${tabNames.length} categor${tabNames.length === 1 ? 'y' : 'ies'}</span>
+        <div class="flex flex-wrap items-center justify-between gap-2 px-1">
+          <div class="flex items-center gap-2 min-w-0">
+            <span class="text-[11px] font-bold text-slate-500 whitespace-nowrap">${tracked.length} item${tracked.length === 1 ? '' : 's'} &bull; ${tabNames.length} categor${tabNames.length === 1 ? 'y' : 'ies'}</span>
+            <select id="tracker-sort-select" class="px-2 py-1 rounded-lg text-[11px] font-bold border border-slate-300 bg-white text-slate-700" title="Sort tracked items">
+              <option value="default"${sortMode === 'default' ? ' selected' : ''}>Default order</option>
+              <option value="oldest"${sortMode === 'oldest' ? ' selected' : ''}>Oldest first</option>
+              <option value="recent"${sortMode === 'recent' ? ' selected' : ''}>Most recent</option>
+              <option value="az"${sortMode === 'az' ? ' selected' : ''}>A–Z</option>
+              <option value="count"${sortMode === 'count' ? ' selected' : ''}>Highest count</option>
+            </select>
+          </div>
           <div class="flex items-center gap-1.5 shrink-0">
             <button type="button" data-tracker-expand-all="1" class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-[11px] font-bold border transition whitespace-nowrap ${!anyCollapsed ? 'bg-slate-100 text-slate-400 border-slate-200 cursor-default' : 'bg-white text-slate-700 border-slate-300 hover:bg-slate-50'}">
               <i data-lucide="chevrons-down" class="w-3.5 h-3.5"></i>
@@ -3370,6 +3447,41 @@
         `);
       }
       document.getElementById('tcal-grid').innerHTML = cells.join('');
+
+      // Compute & render stats: This Month count, Average Gap, Current Streak
+      const monthPrefix = `${activeTcalYear}-${String(activeTcalMonth + 1).padStart(2, '0')}-`;
+      const allDates = ensureTrackedDates(it);
+      const thisMonthLogs = allDates.filter(d => d.startsWith(monthPrefix)).length;
+      document.getElementById('tcal-stat-month').textContent = String(thisMonthLogs);
+
+      const uniqueDates = Array.from(new Set(allDates)).sort();
+      if (uniqueDates.length >= 2) {
+        let totalGap = 0;
+        for (let i = 1; i < uniqueDates.length; i++) {
+          const d1 = new Date(uniqueDates[i - 1] + 'T00:00:00');
+          const d2 = new Date(uniqueDates[i] + 'T00:00:00');
+          totalGap += Math.round((d2 - d1) / 86400000);
+        }
+        const avg = totalGap / (uniqueDates.length - 1);
+        document.getElementById('tcal-stat-gap').textContent = avg < 10 ? `${avg.toFixed(1)}d` : `${Math.round(avg)}d`;
+      } else {
+        document.getElementById('tcal-stat-gap').innerHTML = '&mdash;';
+      }
+
+      // Current streak ending today or yesterday
+      const uSet = new Set(uniqueDates);
+      let streak = 0;
+      const cur = new Date();
+      cur.setHours(0, 0, 0, 0);
+      const fmtLocal = (dtObj) => `${dtObj.getFullYear()}-${String(dtObj.getMonth() + 1).padStart(2, '0')}-${String(dtObj.getDate()).padStart(2, '0')}`;
+      if (!uSet.has(fmtLocal(cur))) {
+        cur.setDate(cur.getDate() - 1);
+      }
+      while (uSet.has(fmtLocal(cur))) {
+        streak++;
+        cur.setDate(cur.getDate() - 1);
+      }
+      document.getElementById('tcal-stat-streak').textContent = `${streak}d`;
     }
 
     document.getElementById('btn-close-tcal').addEventListener('click', () => {
@@ -3471,6 +3583,118 @@
       render();
       renderTrackerCalendar();
       showToast(`Saved tracker values for "${it.title}"`);
+    });
+
+  
+    // =========================================================================
+    // DARK MODE + TRACKER SORT + CSV EXPORT + REORDER
+    // =========================================================================
+    function applyDarkMode() {
+      const enabled = !!(state.settings && state.settings.darkMode);
+      document.documentElement.classList.toggle('dark-mode', enabled);
+      const ic = document.getElementById('dark-mode-icon');
+      if (ic) {
+        ic.setAttribute('data-lucide', enabled ? 'sun' : 'moon');
+        if (window.lucide) lucide.createIcons();
+      }
+    }
+    applyDarkMode();
+
+    document.getElementById('btn-toggle-dark').addEventListener('click', () => {
+      state.settings = state.settings || {};
+      state.settings.darkMode = !state.settings.darkMode;
+      saveState(true);
+      applyDarkMode();
+    });
+
+    // Tracker Sort dropdown (delegated because Tracker re-renders dynamically)
+    document.addEventListener('change', (e) => {
+      if (e.target && e.target.id === 'tracker-sort-select') {
+        state.ui = state.ui || {};
+        state.ui.trackerSort = e.target.value || 'default';
+        saveState();
+        render();
+      }
+    });
+
+    // CSV / Excel Export (UTF-8 BOM so Malayalam renders properly in Excel)
+    document.getElementById('btn-export-csv').addEventListener('click', () => {
+      const d = new Date();
+      const datePart = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+      const timePart = `${String(d.getHours()).padStart(2, '0')}-${String(d.getMinutes()).padStart(2, '0')}`;
+      const csvFilename = `${datePart} ${timePart} task_planner_export.csv`;
+
+      const esc = (v) => {
+        const s = String(v == null ? '' : v).replace(/\r?\n/g, ' ');
+        return /[",]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
+      };
+      const header = ['Tab', 'Sub-Tab', 'Nested', 'Title', 'Done', 'Priority', 'Due Date', 'Tracked', 'Total Count', 'Last Tracked Date', 'Logged Dates', 'Notes'];
+      const rows = [header.map(esc).join(',')];
+      state.items.forEach(it => {
+        const bc = getBreadcrumb(it.tabId, it.subId, it.nestedId);
+        const dates = it.trackSince ? ensureTrackedDates(it).join(' | ') : '';
+        rows.push([
+          bc.tabName || '',
+          bc.subName || '',
+          bc.nestedName || '',
+          it.title || '',
+          it.done ? 'Yes' : 'No',
+          it.priority || 'Normal',
+          it.dueDate || '',
+          it.trackSince ? 'Yes' : 'No',
+          Number(it.trackCount) || 0,
+          it.lastTrackedDate || '',
+          dates,
+          it.notes || ''
+        ].map(esc).join(','));
+      });
+      const csvContent = '\uFEFF' + rows.join('\r\n');
+      const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = csvFilename;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+      showToast(`Exported CSV: ${csvFilename}`);
+      setLocalBackupStatus(`✅ Exported CSV: ${csvFilename}`, 'success');
+    });
+
+    // Move Up / Move Down tracked item within its Main Tab
+    function moveTrackerItemOrder(itemId, dir) {
+      const idx = state.items.findIndex(x => x.id === itemId);
+      if (idx < 0) return;
+      const item = state.items[idx];
+      let targetIdx = -1;
+      if (dir < 0) {
+        for (let i = idx - 1; i >= 0; i--) {
+          if (state.items[i].trackSince && state.items[i].tabId === item.tabId) { targetIdx = i; break; }
+        }
+      } else {
+        for (let i = idx + 1; i < state.items.length; i++) {
+          if (state.items[i].trackSince && state.items[i].tabId === item.tabId) { targetIdx = i; break; }
+        }
+      }
+      if (targetIdx < 0) {
+        showToast(dir < 0 ? 'Already at the top of this category.' : 'Already at the bottom of this category.');
+        return;
+      }
+      const tmp = state.items[idx];
+      state.items[idx] = state.items[targetIdx];
+      state.items[targetIdx] = tmp;
+      if (state.ui) state.ui.trackerSort = 'default';
+      saveState();
+      render();
+      showToast(dir < 0 ? 'Moved item up.' : 'Moved item down.');
+    }
+
+    document.getElementById('btn-tcal-move-up').addEventListener('click', () => {
+      if (activeTcalItemId) moveTrackerItemOrder(activeTcalItemId, -1);
+    });
+    document.getElementById('btn-tcal-move-down').addEventListener('click', () => {
+      if (activeTcalItemId) moveTrackerItemOrder(activeTcalItemId, 1);
     });
 
   </script>
