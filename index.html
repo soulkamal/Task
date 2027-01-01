@@ -62,6 +62,10 @@
     html.dark-mode .bg-slate-200,
     html.dark-mode .bg-slate-200\/80,
     html.dark-mode .bg-slate-200\/75 { background-color: #1e293b !important; color: #e2e8f0 !important; border-color: #334155 !important; }
+    html.dark-mode .review-summary-tile { background-color: #0f172a !important; border-color: #334155 !important; }
+    html.dark-mode .review-summary-tile .rs-label { color: #94a3b8 !important; }
+    html.dark-mode .review-summary-tile .rs-val { color: #f8fafc !important; }
+    html.dark-mode .today-hero-fix { background-color: #1c1917 !important; border-color: #92400e !important; }
   </style>
 </head>
 <body class="min-h-screen antialiased">
@@ -76,7 +80,7 @@
         <div class="min-w-0">
           <div class="flex items-center gap-2 min-w-0">
             <h1 class="text-lg sm:text-xl font-extrabold text-slate-900 tracking-tight truncate">Task &amp; Habit Planner</h1>
-            <span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-teal-100 text-teal-800 border border-teal-300 shrink-0" title="App version codename">Coconut</span>
+            <span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-indigo-100 text-indigo-800 border border-indigo-300 shrink-0" title="App version codename">Blueberry</span>
           </div>
           <p class="text-[11px] text-slate-500 font-medium">3-level unified planner &bull; Private Drive Sync</p>
         </div>
@@ -99,7 +103,7 @@
         <button id="btn-toggle-dark" type="button" class="inline-flex items-center justify-center p-1.5 rounded-lg bg-white border border-slate-200 text-slate-700 hover:bg-slate-50 transition shadow-xs" title="Toggle Dark Mode" aria-label="Toggle Dark Mode">
           <i id="dark-mode-icon" data-lucide="moon" class="w-3.5 h-3.5 text-slate-600"></i>
         </button>
-        <button id="btn-open-manage" type="button" class="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-semibold bg-white border border-slate-200 text-slate-700 hover:bg-slate-50 transition shadow-xs">
+        <button id="btn-open-manage" type="button" class="relative inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-semibold bg-white border border-slate-200 text-slate-700 hover:bg-slate-50 transition shadow-xs"><span id="manage-backup-dot" class="hidden absolute -top-1 -right-1 w-2.5 h-2.5 rounded-full bg-amber-500 ring-2 ring-white" title="Backup recommended (7+ days)"></span>
           <i data-lucide="sliders-horizontal" class="w-3.5 h-3.5 text-slate-500"></i>
           <span>Manage</span>
         </button>
@@ -107,9 +111,17 @@
     </header>
 
     <!-- Level 1: Main Tabs Bar (Pinned Today/Tracker + Aligned 2-col Mobile Grid) -->
-    <nav class="tab-box-main bg-white rounded-2xl border border-emerald-200 border-l-4 border-l-emerald-500 p-2.5 shadow-xs mb-3">
+    <nav class="tab-box-main bg-white rounded-2xl border border-emerald-200 border-l-4 border-l-emerald-500 p-2.5 shadow-xs mb-2.5">
       <div id="main-tabs-bar" class="space-y-2"></div>
     </nav>
+
+    <!-- Quick Add Bar -->
+    <div class="bg-white rounded-2xl border border-slate-200/90 p-2 shadow-xs mb-3 flex items-center gap-2">
+      <input id="quick-add-input" type="text" placeholder="Quick add task to current tab..." class="flex-1 min-w-0 px-3 py-2 text-xs sm:text-sm rounded-xl border border-slate-200 bg-slate-50 focus:outline-none focus:ring-2 focus:ring-emerald-500" />
+      <button id="btn-quick-add" type="button" class="px-3 py-2 rounded-xl bg-emerald-600 text-white text-xs font-bold hover:bg-emerald-700 transition inline-flex items-center gap-1 shrink-0">
+        <i data-lucide="plus" class="w-3.5 h-3.5"></i><span>Add</span>
+      </button>
+    </div>
 
     <!-- Main Dynamic Content Container -->
     <main id="main-content" class="space-y-3"></main>
@@ -302,11 +314,22 @@
           </div>
         </div>
 
-        <div class="p-2.5 rounded-xl bg-rose-50/50 border border-rose-200">
-          <label for="item-modal-due" class="block text-[11px] font-semibold text-rose-900 mb-1">Due Date (Optional — highlights overdue items)</label>
-          <div class="flex items-center gap-2">
-            <input id="item-modal-due" type="date" class="flex-1 px-2.5 py-1.5 text-xs font-medium rounded-lg border border-rose-200 bg-white" />
-            <button id="btn-clear-item-due" type="button" class="px-2.5 py-1.5 rounded-lg border border-slate-200 bg-white text-[11px] font-semibold text-slate-600 hover:bg-slate-50 shrink-0">Clear</button>
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+          <div class="p-2.5 rounded-xl bg-rose-50/50 border border-rose-200">
+            <label for="item-modal-due" class="block text-[11px] font-semibold text-rose-900 mb-1">Due Date (Optional)</label>
+            <div class="flex items-center gap-1.5">
+              <input id="item-modal-due" type="date" class="flex-1 min-w-0 px-2 py-1.5 text-xs font-medium rounded-lg border border-rose-200 bg-white" />
+              <button id="btn-clear-item-due" type="button" class="px-2 py-1.5 rounded-lg border border-slate-200 bg-white text-[11px] font-semibold text-slate-600 hover:bg-slate-50 shrink-0">Clear</button>
+            </div>
+          </div>
+          <div class="p-2.5 rounded-xl bg-indigo-50/60 border border-indigo-200">
+            <label for="item-modal-recur" class="block text-[11px] font-semibold text-indigo-900 mb-1">Repeat (Auto-reset on Done)</label>
+            <select id="item-modal-recur" class="w-full px-2.5 py-1.5 text-xs font-semibold rounded-lg border border-indigo-200 bg-white">
+              <option value="none">No repeat</option>
+              <option value="daily">Daily</option>
+              <option value="weekly">Weekly</option>
+              <option value="monthly">Monthly</option>
+            </select>
           </div>
         </div>
 
@@ -403,6 +426,7 @@
 
       <!-- Manual Backup & Restore -->
       <div class="space-y-2">
+        <p id="backup-reminder-banner" class="hidden px-2.5 py-2 rounded-xl text-[11px] font-semibold border"></p>
         <button id="btn-share-backup" type="button" class="w-full flex items-center justify-between px-3 py-2 rounded-xl border border-emerald-200 bg-emerald-50/70 text-xs font-semibold text-emerald-800 hover:bg-emerald-100">
           <span>Share Backup (Drive / Files / Chat)</span><i data-lucide="share-2" class="w-4 h-4"></i>
         </button>
@@ -1486,6 +1510,7 @@
                 </select>
                 ${item.done && item.doneDate ? `<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[10px] font-semibold bg-emerald-100 text-emerald-800 border border-emerald-200">Done: ${escapeHtml(item.doneDate)}</span>` : (item.createdDate ? `<span class="text-[10px] text-slate-400 font-medium">${escapeHtml(item.createdDate)}</span>` : '')}
                 ${renderDueBadgeHtml(item)}
+                ${item.recurrence && item.recurrence !== 'none' ? `<span class="inline-flex items-center gap-0.5 px-2 py-0.5 rounded-md text-[10px] font-bold bg-indigo-50 text-indigo-700 border border-indigo-200">↻ ${escapeHtml(item.recurrence.charAt(0).toUpperCase() + item.recurrence.slice(1))}</span>` : ''}
                 ${item.trackSince ? `<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[10px] font-bold bg-slate-900 text-violet-200 border border-slate-700">${escapeHtml(formatDaysAgo(item))}${item.trackCount ? ` &bull; &times;${item.trackCount}` : ''}</span>` : ''}
                 ${bc.tabName && state.ui.activeTabId === 'today' ? `<span class="px-2 py-0.5 rounded-md text-[10px] font-semibold bg-emerald-50 text-emerald-800 border border-emerald-200">${escapeHtml(bc.tabName)}</span>` : ''}
                 ${bc.subName ? `<span class="px-2 py-0.5 rounded-md text-[10px] font-semibold bg-sky-50 text-sky-800 border border-sky-200">${escapeHtml(bc.subName)}</span>` : ''}
@@ -2123,12 +2148,15 @@
           <span class="px-2.5 py-1 rounded-full bg-violet-500/25 border border-violet-400/40 text-violet-100 text-xs font-bold whitespace-nowrap shrink-0">${state.items.filter(x => x.trackSince).length} tracked</span>
         </section>
       ` : `
-        <section class="bg-amber-50/70 rounded-2xl border border-amber-200 p-3.5 sm:p-4 flex items-center justify-between gap-2">
-          <div>
-            <h2 class="text-base sm:text-lg font-extrabold text-amber-950">Today's Focus</h2>
-            <p class="text-xs text-amber-800">All items targeted from any tab appear here together.</p>
+        <section class="today-hero-fix bg-amber-50/70 rounded-2xl border border-amber-200 p-3.5 sm:p-4 space-y-3">
+          <div class="flex items-center justify-between gap-2">
+            <div>
+              <h2 class="text-base sm:text-lg font-extrabold text-amber-950">Today's Focus</h2>
+              <p class="text-xs text-amber-800">All items targeted from any tab appear here together.</p>
+            </div>
+            <span class="px-2.5 py-1 rounded-full bg-amber-500 text-white text-xs font-bold whitespace-nowrap shrink-0">${state.items.filter(x => x.today && !x.done).length} pending</span>
           </div>
-          <span class="px-2.5 py-1 rounded-full bg-amber-500 text-white text-xs font-bold">${state.items.filter(x => x.today && !x.done).length} pending</span>
+          ${renderReviewSummaryHtml()}
         </section>
       `);
       let bodyHtml = '';
@@ -2140,6 +2168,7 @@
       mc.innerHTML = headerHtml + `<div class="bg-white rounded-2xl border border-slate-200/90 p-2.5 sm:p-3 shadow-xs">${renderFilterBar()}</div>` + bodyHtml;
       if (window.lucide) window.lucide.createIcons();
       updateDriveHeaderUI();
+      updateBackupReminderUI();
       ensureTimerLoop();
     }
 
@@ -2223,6 +2252,7 @@
       document.getElementById('item-modal-notes').value = it.notes || '';
       document.getElementById('item-modal-prio').value = it.priority || 'Normal';
       document.getElementById('item-modal-due').value = it.dueDate || '';
+      document.getElementById('item-modal-recur').value = it.recurrence || 'none';
       document.getElementById('item-modal-track-since').checked = !!it.trackSince;
       document.getElementById('item-modal-track-color').value = it.trackColor || 'violet';
       document.getElementById('item-modal-track-warn').value = Number(it.trackWarningDays) || 0;
@@ -2308,6 +2338,7 @@
           it.notes = notes;
           it.priority = prio;
           it.dueDate = dueDate;
+          it.recurrence = document.getElementById('item-modal-recur').value || 'none';
           it.trackSince = !!document.getElementById('item-modal-track-since').checked;
           it.trackColor = document.getElementById('item-modal-track-color').value || 'violet';
           it.trackWarningDays = Math.max(0, Number(document.getElementById('item-modal-track-warn').value) || 0);
@@ -2541,10 +2572,9 @@
         e.stopPropagation();
         const it = state.items.find(x => x.id === chk.dataset.toggleDone);
         if (!it) return;
-        it.done = !it.done;
-        if (it.done) {
+        const recur = it.recurrence && it.recurrence !== 'none' ? it.recurrence : '';
+        if (recur && !it.done) {
           const dt = getLocalDateStr();
-          it.doneDate = dt;
           const bc = getBreadcrumb(it.tabId, it.subId, it.nestedId);
           state.history.unshift({
             id: uid('hist'), itemId: it.id,
@@ -2553,9 +2583,28 @@
             title: it.title, date: dt, dueDate: it.dueDate || '', durationSec: (Number(it.mins) || 0) * 60,
             mins: Number(it.mins) || 0, notes: it.notes || ''
           });
-          showToast('Marked done & logged to History!');
+          const nextDue = advanceRecurrenceDate(it.dueDate || dt, recur);
+          it.dueDate = nextDue;
+          it.done = false;
+          it.doneDate = dt;
+          showToast(`↻ Logged! Next ${recur} due: ${nextDue}`);
         } else {
-          it.doneDate = '';
+          it.done = !it.done;
+          if (it.done) {
+            const dt = getLocalDateStr();
+            it.doneDate = dt;
+            const bc = getBreadcrumb(it.tabId, it.subId, it.nestedId);
+            state.history.unshift({
+              id: uid('hist'), itemId: it.id,
+              tabId: it.tabId, subId: it.subId, nestedId: it.nestedId,
+              tabName: bc.tabName, subName: bc.subName, nestedName: bc.nestedName,
+              title: it.title, date: dt, dueDate: it.dueDate || '', durationSec: (Number(it.mins) || 0) * 60,
+              mins: Number(it.mins) || 0, notes: it.notes || ''
+            });
+            showToast('Marked done & logged to History!');
+          } else {
+            it.doneDate = '';
+          }
         }
         saveState(); render(); return;
       }
@@ -3148,6 +3197,7 @@
       fallbackAnchorDownload(jsonText, filename);
       const dlMsg = `✅ Downloaded: ${filename}`;
       setLocalBackupStatus(dlMsg, 'success');
+      markBackupTimestamp();
       showToast(dlMsg);
     });
 
@@ -3164,6 +3214,7 @@
           const jsonFile = new File([jsonText], filename, { type: 'application/json' });
           if (navigator.canShare({ files: [jsonFile] })) {
             await navigator.share({ files: [jsonFile], title: filename });
+            markBackupTimestamp();
             showToast('Backup shared!');
             setLocalBackupStatus(`✅ Shared: ${filename}`, 'success');
             return;
@@ -3173,6 +3224,7 @@
           const txtFile = new File([jsonText], txtFilename, { type: 'text/plain' });
           if (navigator.canShare({ files: [txtFile] })) {
             await navigator.share({ files: [txtFile], title: txtFilename, text: 'Task & Habit Planner backup (JSON format inside .txt — restore directly via Manage > Restore from Backup).' });
+            markBackupTimestamp();
             showToast('Shared as .txt (restore directly in app!)');
             setLocalBackupStatus(`✅ Shared as .txt: ${txtFilename}`, 'success');
             return;
@@ -4001,6 +4053,169 @@
     document.getElementById('btn-tcal-move-down').addEventListener('click', () => {
       if (activeTcalItemId) moveTrackerItemOrder(activeTcalItemId, 1);
     });
+
+  
+    // =========================================================================
+    // RECURRING TASKS + QUICK ADD + BACKUP REMINDER + REVIEW SUMMARY (Blueberry)
+    // =========================================================================
+    function advanceRecurrenceDate(dateStr, recur) {
+      const base = /^\d{4}-\d{2}-\d{2}$/.test(dateStr || '') ? dateStr : getLocalDateStr();
+      const [y, m, d] = base.split('-').map(Number);
+      const dt = new Date(y, m - 1, d);
+      if (recur === 'daily') {
+        dt.setDate(dt.getDate() + 1);
+      } else if (recur === 'weekly') {
+        dt.setDate(dt.getDate() + 7);
+      } else if (recur === 'monthly') {
+        const targetMonth = dt.getMonth() + 1;
+        dt.setDate(1);
+        dt.setMonth(targetMonth);
+        const maxDay = new Date(dt.getFullYear(), dt.getMonth() + 1, 0).getDate();
+        dt.setDate(Math.min(d, maxDay));
+      }
+      return getLocalDateStr(dt);
+    }
+
+    function markBackupTimestamp() {
+      if (!state.settings) state.settings = {};
+      state.settings.lastBackupAt = new Date().toISOString();
+      saveState();
+      updateBackupReminderUI();
+    }
+
+    function updateBackupReminderUI() {
+      const dot = document.getElementById('manage-backup-dot');
+      const banner = document.getElementById('backup-reminder-banner');
+      const lastIso = (state.settings && state.settings.lastBackupAt) || '';
+      const hasItems = Array.isArray(state.items) && state.items.length > 0;
+      let days = null;
+      if (lastIso) {
+        const ms = Date.now() - new Date(lastIso).getTime();
+        if (Number.isFinite(ms) && ms >= 0) days = Math.floor(ms / 86400000);
+      }
+      const needsBackup = hasItems && (days === null || days >= 7);
+      if (dot) dot.classList.toggle('hidden', !needsBackup);
+      if (banner) {
+        banner.classList.remove('hidden');
+        if (needsBackup) {
+          banner.className = 'px-2.5 py-2 rounded-xl text-[11px] font-semibold border bg-amber-50 text-amber-900 border-amber-300';
+          banner.textContent = days === null
+            ? '⚠️ No backup recorded yet — save a local JSON or Drive backup to protect your data.'
+            : `⚠️ Last backup: ${days} day${days === 1 ? '' : 's'} ago — consider saving a fresh backup.`;
+        } else if (days !== null) {
+          banner.className = 'px-2.5 py-2 rounded-xl text-[11px] font-semibold border bg-emerald-50 text-emerald-800 border-emerald-200';
+          banner.textContent = days === 0 ? '✅ Last backup: Today' : `✅ Last backup: ${days} day${days === 1 ? '' : 's'} ago`;
+        } else {
+          banner.classList.add('hidden');
+        }
+      }
+    }
+
+    function computeBestStreak() {
+      let best = 0;
+      const today = getLocalDateStr();
+      const yestDt = new Date();
+      yestDt.setDate(yestDt.getDate() - 1);
+      const yest = getLocalDateStr(yestDt);
+      (state.items || []).forEach(it => {
+        if (!it.trackSince) return;
+        const dates = (typeof ensureTrackedDates === 'function' ? ensureTrackedDates(it) : []).slice().sort();
+        if (!dates.length) return;
+        const set = new Set(dates);
+        let cur = set.has(today) ? today : (set.has(yest) ? yest : '');
+        let streak = 0;
+        if (cur) {
+          const d = new Date(cur + 'T00:00:00');
+          while (set.has(getLocalDateStr(d))) {
+            streak++;
+            d.setDate(d.getDate() - 1);
+          }
+        }
+        if (streak > best) best = streak;
+      });
+      return best;
+    }
+
+    function renderReviewSummaryHtml() {
+      const today = getLocalDateStr();
+      const weekAgoDt = new Date();
+      weekAgoDt.setDate(weekAgoDt.getDate() - 6);
+      const weekAgo = getLocalDateStr(weekAgoDt);
+      const hist = Array.isArray(state.history) ? state.history : [];
+      const doneToday = hist.filter(h => h.date === today).length;
+      const doneWeek = hist.filter(h => h.date && h.date >= weekAgo && h.date <= today).length;
+      const urgentPending = (state.items || []).filter(x => !x.done && x.priority === 'Urgent').length;
+      const bestStreak = computeBestStreak();
+      return `
+        <div class="grid grid-cols-2 sm:grid-cols-4 gap-2">
+          <div class="review-summary-tile rounded-xl bg-white/90 border border-amber-200/80 px-3 py-2 text-center">
+            <div class="rs-label text-[10px] font-bold uppercase tracking-wide text-slate-500">Done Today</div>
+            <div class="rs-val text-lg font-extrabold text-emerald-700">${doneToday}</div>
+          </div>
+          <div class="review-summary-tile rounded-xl bg-white/90 border border-amber-200/80 px-3 py-2 text-center">
+            <div class="rs-label text-[10px] font-bold uppercase tracking-wide text-slate-500">Done (7 Days)</div>
+            <div class="rs-val text-lg font-extrabold text-sky-700">${doneWeek}</div>
+          </div>
+          <div class="review-summary-tile rounded-xl bg-white/90 border border-amber-200/80 px-3 py-2 text-center">
+            <div class="rs-label text-[10px] font-bold uppercase tracking-wide text-slate-500">Urgent Left</div>
+            <div class="rs-val text-lg font-extrabold ${urgentPending ? 'text-rose-600' : 'text-slate-700'}">${urgentPending}</div>
+          </div>
+          <div class="review-summary-tile rounded-xl bg-white/90 border border-amber-200/80 px-3 py-2 text-center">
+            <div class="rs-label text-[10px] font-bold uppercase tracking-wide text-slate-500">Best Streak</div>
+            <div class="rs-val text-lg font-extrabold text-violet-700">${bestStreak}d</div>
+          </div>
+        </div>
+      `;
+    }
+
+    function handleQuickAdd() {
+      const inp = document.getElementById('quick-add-input');
+      if (!inp) return;
+      const title = inp.value.trim();
+      if (!title) { inp.focus(); return; }
+      const u = state.ui;
+      const isSpecial = u.activeTabId === 'today' || u.activeTabId === 'tracker';
+      let targetTabId = isSpecial ? (state.tabs[0] ? state.tabs[0].id : '') : u.activeTabId;
+      if (!targetTabId) {
+        const nt = { id: uid('tab'), name: 'General', viewMode: 'pills', subtabs: [] };
+        state.tabs.push(nt);
+        targetTabId = nt.id;
+      }
+      const newItem = {
+        id: uid('item'),
+        tabId: targetTabId,
+        subId: isSpecial ? '' : (u.activeSubId || ''),
+        nestedId: isSpecial ? '' : (u.activeNestedId || ''),
+        groupId: '',
+        title,
+        priority: 'Normal',
+        done: false,
+        doneDate: '',
+        createdDate: getLocalDateStr(),
+        dueDate: u.activeTabId === 'today' ? getLocalDateStr() : '',
+        recurrence: 'none',
+        today: u.activeTabId === 'today',
+        mins: 0,
+        notes: '',
+        trackSince: u.activeTabId === 'tracker',
+        trackColor: 'violet',
+        trackWarningDays: 0,
+        trackCount: 0,
+        lastTrackedDate: '',
+        trackedDates: []
+      };
+      state.items.unshift(newItem);
+      inp.value = '';
+      saveState();
+      render();
+      showToast(u.activeTabId === 'tracker' ? 'Added to Tracker!' : (u.activeTabId === 'today' ? 'Added to Today!' : 'Task added!'));
+    }
+
+    document.getElementById('btn-quick-add').addEventListener('click', handleQuickAdd);
+    document.getElementById('quick-add-input').addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') { e.preventDefault(); handleQuickAdd(); }
+    });
+    updateBackupReminderUI();
 
   </script>
 </body>
