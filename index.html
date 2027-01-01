@@ -44,6 +44,11 @@
     html.dark-mode .tab-pill-idle { background-color: #111c2f !important; border-color: #334155 !important; color: #cbd5e1 !important; }
     html.dark-mode .tab-pill-idle:hover { background-color: #1e293b !important; }
     html.dark-mode .tab-count-idle { background-color: #1e293b !important; color: #cbd5e1 !important; }
+    html.dark-mode .filter-bar-wrap { background-color: #0f172a !important; border-color: #334155 !important; }
+    html.dark-mode .filter-pill-active { background-color: #10b981 !important; color: #ffffff !important; box-shadow: 0 1px 2px rgba(0,0,0,0.4) !important; }
+    html.dark-mode .filter-pill-idle { color: #cbd5e1 !important; }
+    html.dark-mode .filter-pill-idle:hover { background-color: #1e293b !important; color: #f8fafc !important; }
+    html.dark-mode .border-slate-200\/80 { border-color: #293548 !important; }
   </style>
 </head>
 <body class="min-h-screen antialiased">
@@ -58,7 +63,7 @@
         <div class="min-w-0">
           <div class="flex items-center gap-2 min-w-0">
             <h1 class="text-lg sm:text-xl font-extrabold text-slate-900 tracking-tight truncate">Task &amp; Habit Planner</h1>
-            <span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-rose-100 text-rose-800 border border-rose-300 shrink-0" title="App version codename">Fig</span>
+            <span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-orange-100 text-orange-800 border border-orange-300 shrink-0" title="App version codename">Apricot</span>
           </div>
           <p class="text-[11px] text-slate-500 font-medium">3-level unified planner &bull; Private Drive Sync</p>
         </div>
@@ -1364,7 +1369,7 @@
               <button type="button" data-action="delete-sub" class="p-1 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50" title="Delete sub-tab (history kept)"><i data-lucide="trash-2" class="w-3.5 h-3.5"></i></button>
             </div>
           </div>
-          <div class="grid grid-cols-3 sm:grid-cols-7 gap-1.5">
+          <div class="grid grid-cols-2 sm:grid-cols-7 gap-1.5">
             <button type="button" data-select-nested="" title="All in ${escapeHtml(activeSub.name)}" class="min-h-[34px] w-full flex items-center justify-center px-1.5 py-1 rounded-lg text-[11px] font-semibold border transition ${!u.activeNestedId ? 'bg-violet-600 text-white border-violet-600 shadow-xs ring-2 ring-violet-300/80' : 'tab-pill-idle bg-white text-slate-600 border-violet-200/80 hover:bg-violet-50'}"><span class="truncate">All</span></button>
             ${(activeSub.nested || []).map(n => {
               const cnt = state.items.filter(x => x.tabId === tab.id && x.subId === activeSub.id && x.nestedId === n.id && !x.done).length;
@@ -1417,8 +1422,8 @@
       ];
       return `
         <div class="flex flex-wrap items-center justify-between gap-2">
-          <div class="inline-flex flex-wrap p-1 bg-slate-200/75 rounded-xl gap-0.5">
-            ${opts.map(o => `<button type="button" data-filter="${o.k}" class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-semibold transition ${f === o.k ? (o.k === 'overdue' ? 'bg-rose-600 text-white shadow-xs' : 'bg-white text-slate-900 shadow-xs') : (o.k === 'overdue' && o.badge ? 'text-rose-700 hover:bg-rose-50' : 'text-slate-600 hover:text-slate-900')}">${o.l}${o.badge ? `<span class="px-1.5 py-0.2 rounded-full text-[10px] font-bold ${f === o.k ? 'bg-white/25 text-white' : 'bg-rose-100 text-rose-700'}">${o.badge}</span>` : ''}</button>`).join('')}
+          <div class="filter-bar-wrap inline-flex flex-wrap p-1 bg-slate-200/75 rounded-xl gap-0.5 border border-transparent">
+            ${opts.map(o => `<button type="button" data-filter="${o.k}" class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-semibold transition ${f === o.k ? (o.k === 'overdue' ? 'bg-rose-600 text-white shadow-xs' : 'filter-pill-active bg-white text-slate-900 shadow-xs') : (o.k === 'overdue' && o.badge ? 'text-rose-700 hover:bg-rose-50' : 'filter-pill-idle text-slate-600 hover:text-slate-900')}">${o.l}${o.badge ? `<span class="px-1.5 py-0.2 rounded-full text-[10px] font-bold ${f === o.k ? 'bg-white/25 text-white' : 'bg-rose-100 text-rose-700'}">${o.badge}</span>` : ''}</button>`).join('')}
           </div>
           ${state.ui.activeTabId !== 'today' && state.ui.activeTabId !== 'tracker' && ['all', 'pending', 'due', 'overdue', 'done'].includes(f) ? `
             <button type="button" data-action="create-group" class="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl text-[11px] font-semibold bg-violet-50 text-violet-700 border border-violet-200 hover:bg-violet-100">
@@ -2626,7 +2631,7 @@
       if (a === 'toggle-tabs-panel') {
         state.ui.tabsCollapsed = !state.ui.tabsCollapsed;
         saveState();
-        renderMainTabs();
+        renderMainTabsBar();
         if (window.lucide) lucide.createIcons();
         return;
       }
