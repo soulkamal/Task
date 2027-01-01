@@ -76,6 +76,11 @@
     html.dark-mode .bg-amber-50.text-amber-800 { background-color: #451a03 !important; color: #fcd34d !important; border-color: #f59e0b !important; }
     html.dark-mode .bg-rose-50.text-rose-700,
     html.dark-mode .bg-rose-50.text-rose-800 { background-color: #4c0519 !important; color: #fda4af !important; border-color: #f43f5e !important; }
+    html.dark-mode .group-card-box { background-color: #1a1533 !important; border-color: #5b21b6 !important; }
+    html.dark-mode .group-card-box .text-violet-950 { color: #ede9fe !important; }
+    html.dark-mode .group-card-box .text-violet-700 { color: #c4b5fd !important; }
+    html.dark-mode .group-card-box span.bg-white { background-color: #2e1065 !important; border-color: #7c3aed !important; color: #ddd6fe !important; }
+    html.dark-mode .bg-emerald-50.text-emerald-700 { background-color: #064e3b !important; color: #6ee7b7 !important; border-color: #10b981 !important; }
   </style>
 </head>
 <body class="min-h-screen antialiased">
@@ -90,7 +95,7 @@
         <div class="min-w-0">
           <div class="flex items-center gap-2 min-w-0">
             <h1 class="text-lg sm:text-xl font-extrabold text-slate-900 tracking-tight truncate">Task &amp; Habit Planner</h1>
-            <span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-green-100 text-green-800 border border-green-300 shrink-0" title="App version codename">Avocado</span>
+            <span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-100 text-amber-800 border border-amber-300 shrink-0" title="App version codename">Nectarine</span>
           </div>
           <p class="text-[11px] text-slate-500 font-medium">3-level unified planner &bull; Private Drive Sync</p>
         </div>
@@ -1094,9 +1099,9 @@
         updatedAt: Date.now(),
         deletedNodes: mergedDeletedNodes,
         tabs: finalTabs,
-        groups: mergeById(local.groups, remote.groups),
-        items: mergeItems(local.items, remote.items),
-        history: mergeById(local.history, remote.history).sort((a, b) => String(b.date || '').localeCompare(String(a.date || ''))),
+        groups: mergeById(local.groups, remote.groups).filter(g => !mergedDeletedNodes[g.id]),
+        items: mergeItems(local.items, remote.items).filter(it => !mergedDeletedNodes[it.id]),
+        history: mergeById(local.history, remote.history).filter(h => !mergedDeletedNodes[h.id]).sort((a, b) => String(b.date || '').localeCompare(String(a.date || ''))),
         ...(() => {
           const mergedStopped = {};
           const lStop = (local.stoppedTimers && typeof local.stoppedTimers === 'object') ? local.stoppedTimers : {};
@@ -1796,7 +1801,7 @@
         const selId = (u.selectedGroupItem && u.selectedGroupItem[g.id]) || '';
         const selItem = gItems.find(x => x.id === selId) || null;
         return `
-          <div class="p-3.5 rounded-xl border border-violet-200 bg-violet-50/40 space-y-2.5">
+          <div class="group-card-box p-3.5 rounded-xl border border-violet-200 bg-violet-50/40 space-y-2.5">
             <div class="flex items-center justify-between gap-2">
               <div class="flex items-center gap-2 min-w-0">
                 <i data-lucide="layers" class="w-4 h-4 text-violet-700 shrink-0"></i>
@@ -2692,6 +2697,8 @@
         if (it && it.notes) {
           state.history.forEach(h => { if (h.itemId === it.id && !h.notes) h.notes = it.notes; });
         }
+        if (!state.deletedNodes || typeof state.deletedNodes !== 'object') state.deletedNodes = {};
+        state.deletedNodes[dl.dataset.delItem] = Date.now();
         state.items = state.items.filter(x => x.id !== dl.dataset.delItem);
         state.activeTimers = getActiveTimers().filter(t => t.itemId !== dl.dataset.delItem);
         if (!state.stoppedTimers || typeof state.stoppedTimers !== 'object') state.stoppedTimers = {};
@@ -2704,6 +2711,8 @@
       const dh = e.target.closest('[data-del-hist]');
       if (dh) {
         e.stopPropagation();
+        if (!state.deletedNodes || typeof state.deletedNodes !== 'object') state.deletedNodes = {};
+        state.deletedNodes[dh.dataset.delHist] = Date.now();
         state.history = state.history.filter(h => h.id !== dh.dataset.delHist);
         saveState(); render();
         showToast('History entry removed.');
@@ -2721,6 +2730,8 @@
       const dg = e.target.closest('[data-delete-group]');
       if (dg) {
         const gid = dg.dataset.deleteGroup;
+        if (!state.deletedNodes || typeof state.deletedNodes !== 'object') state.deletedNodes = {};
+        state.deletedNodes[gid] = Date.now();
         state.groups = state.groups.filter(x => x.id !== gid);
         state.items.forEach(x => { if (x.groupId === gid) x.groupId = ''; });
         delete state.ui.selectedGroupItem[gid];
@@ -2758,6 +2769,10 @@
         });
       } else if (a === 'delete-tab' && curTab) {
         openConfirmModal(`Delete "${curTab.name}"?`, 'Active items in this tab will be removed, while all History logs and notes are preserved safely.', () => {
+          if (!state.deletedNodes || typeof state.deletedNodes !== 'object') state.deletedNodes = {};
+          const _dtNow = Date.now();
+          state.items.filter(x => x.tabId === curTab.id).forEach(x => { state.deletedNodes[x.id] = _dtNow; });
+          state.groups.filter(x => x.tabId === curTab.id).forEach(x => { state.deletedNodes[x.id] = _dtNow; });
           state.items = state.items.filter(x => x.tabId !== curTab.id);
           state.groups = state.groups.filter(x => x.tabId !== curTab.id);
           if (!state.deletedNodes || typeof state.deletedNodes !== 'object') state.deletedNodes = {};
@@ -2787,6 +2802,9 @@
         });
       } else if (a === 'delete-sub' && curTab && curSub) {
         openConfirmModal(`Delete "${curSub.name}"?`, 'Active items move safely or clear while all History logs remain intact.', () => {
+          if (!state.deletedNodes || typeof state.deletedNodes !== 'object') state.deletedNodes = {};
+          const _dsNow = Date.now();
+          state.items.filter(x => x.tabId === curTab.id && x.subId === curSub.id).forEach(x => { state.deletedNodes[x.id] = _dsNow; });
           state.items = state.items.filter(x => !(x.tabId === curTab.id && x.subId === curSub.id));
           if (!state.deletedNodes || typeof state.deletedNodes !== 'object') state.deletedNodes = {};
           state.deletedNodes[curSub.id] = Date.now();
@@ -2813,6 +2831,9 @@
         });
       } else if (a === 'delete-nested' && curSub && curNest) {
         openConfirmModal(`Delete "${curNest.name}"?`, 'History logs & notes stay safely preserved.', () => {
+          if (!state.deletedNodes || typeof state.deletedNodes !== 'object') state.deletedNodes = {};
+          const _dnNow = Date.now();
+          state.items.filter(x => x.subId === curSub.id && x.nestedId === curNest.id).forEach(x => { state.deletedNodes[x.id] = _dnNow; });
           state.items = state.items.filter(x => !(x.subId === curSub.id && x.nestedId === curNest.id));
           if (!state.deletedNodes || typeof state.deletedNodes !== 'object') state.deletedNodes = {};
           state.deletedNodes[curNest.id] = Date.now();
@@ -3633,6 +3654,8 @@
         else delete it.trackedDates;
         it.updatedAt = Date.now();
         if (prevSnap.histId) {
+          if (!state.deletedNodes || typeof state.deletedNodes !== 'object') state.deletedNodes = {};
+          state.deletedNodes[prevSnap.histId] = Date.now();
           state.history = state.history.filter(h => h.id !== prevSnap.histId);
         }
         saveState();
@@ -4188,6 +4211,8 @@
         if (it.notes) {
           state.history.forEach(h => { if (h.itemId === it.id && !h.notes) h.notes = it.notes; });
         }
+        if (!state.deletedNodes || typeof state.deletedNodes !== 'object') state.deletedNodes = {};
+        state.deletedNodes[targetId] = Date.now();
         state.items = state.items.filter(x => x.id !== targetId);
         state.activeTimers = getActiveTimers().filter(t => t.itemId !== targetId);
         if (!state.stoppedTimers || typeof state.stoppedTimers !== 'object') state.stoppedTimers = {};
