@@ -25,6 +25,39 @@
     .chart-box { position: relative; height: 220px; width: 100%; }
     .hidden { display: none !important; }
     button { cursor: pointer; }
+    /* Text-Only Scaling (Accessibility — Zero Horizontal Scroll) */
+    :root { --text-scale: 1; }
+    html[data-font-scaled="1"] .text-\[9px\] { font-size: calc(9px * var(--text-scale)) !important; line-height: 1.4 !important; }
+    html[data-font-scaled="1"] .text-\[10px\] { font-size: calc(10px * var(--text-scale)) !important; line-height: 1.4 !important; }
+    html[data-font-scaled="1"] .text-\[11px\] { font-size: calc(11px * var(--text-scale)) !important; line-height: 1.45 !important; }
+    html[data-font-scaled="1"] .text-xs { font-size: calc(0.75rem * var(--text-scale)) !important; line-height: 1.45 !important; }
+    html[data-font-scaled="1"] .text-sm { font-size: calc(0.875rem * var(--text-scale)) !important; line-height: 1.5 !important; }
+    html[data-font-scaled="1"] .text-base { font-size: calc(1rem * var(--text-scale)) !important; line-height: 1.5 !important; }
+    html[data-font-scaled="1"] .text-lg { font-size: calc(1.125rem * var(--text-scale)) !important; line-height: 1.45 !important; }
+    html[data-font-scaled="1"] .text-xl { font-size: calc(1.25rem * var(--text-scale)) !important; line-height: 1.35 !important; }
+    html[data-font-scaled="1"] input, html[data-font-scaled="1"] select, html[data-font-scaled="1"] textarea { font-size: calc(0.8125rem * var(--text-scale)) !important; }
+    /* Auto-Reflow tight 2-col tab grids to 1 column on narrow mobile at Large/XL (>=115%) */
+    @media (max-width: 639px) {
+      html.font-large-reflow .tab-box-main .grid-cols-2,
+      html.font-large-reflow .tab-box-sub .grid-cols-2,
+      html.font-large-reflow .tab-box-nested .grid-cols-2 {
+        grid-template-columns: repeat(1, minmax(0, 1fr)) !important;
+      }
+    }
+    /* High Contrast / Clearer Readable Text */
+    html.high-contrast body { font-weight: 500; }
+    html.high-contrast:not(.dark-mode) .text-slate-400,
+    html.high-contrast:not(.dark-mode) .text-slate-500 { color: #334155 !important; }
+    html.high-contrast:not(.dark-mode) .text-slate-600 { color: #0f172a !important; }
+    html.high-contrast:not(.dark-mode) .border-slate-200,
+    html.high-contrast:not(.dark-mode) .border-slate-200\/90 { border-color: #94a3b8 !important; }
+    html.high-contrast.dark-mode .text-slate-400,
+    html.high-contrast.dark-mode .text-slate-500 { color: #cbd5e1 !important; }
+    html.high-contrast.dark-mode .text-slate-600,
+    html.high-contrast.dark-mode .text-slate-700 { color: #f1f5f9 !important; }
+    html.high-contrast.dark-mode .border-slate-200,
+    html.high-contrast.dark-mode .border-slate-200\/90 { border-color: #475569 !important; }
+    html.dark-mode #display-preview-box { background-color: #0f172a !important; border-color: #334155 !important; }
     /* Dark Mode Overrides */
     html.dark-mode, html.dark-mode body { background: #0b1120 !important; color: #e2e8f0 !important; }
     html.dark-mode .bg-white { background-color: #131c31 !important; color: #e2e8f0; }
@@ -95,7 +128,7 @@
         <div class="min-w-0">
           <div class="flex items-center gap-2 min-w-0">
             <h1 class="text-lg sm:text-xl font-extrabold text-slate-900 tracking-tight truncate">Task &amp; Habit Planner</h1>
-            <span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-100 text-amber-800 border border-amber-300 shrink-0" title="App version codename">Quince</span>
+            <span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-100 text-amber-800 border border-amber-300 shrink-0" title="App version codename">Raspberry</span>
           </div>
           <p class="text-[11px] text-slate-500 font-medium">3-level unified planner &bull; Private Drive Sync</p>
         </div>
@@ -115,6 +148,10 @@
           <i data-lucide="upload-cloud" class="w-3.5 h-3.5 text-slate-700"></i>
           <span>GitHub</span>
         </button>
+        <div class="inline-flex items-center rounded-lg border border-slate-200 bg-white overflow-hidden shadow-xs" title="Quick Font Size">
+          <button id="btn-font-dec" type="button" class="px-2 py-1.5 text-[11px] font-extrabold text-slate-700 hover:bg-slate-100 border-r border-slate-200 transition" aria-label="Decrease font size">A&minus;</button>
+          <button id="btn-font-inc" type="button" class="px-2 py-1.5 text-[11px] font-extrabold text-slate-700 hover:bg-slate-100 transition" aria-label="Increase font size">A+</button>
+        </div>
         <button id="btn-toggle-dark" type="button" class="inline-flex items-center justify-center p-1.5 rounded-lg bg-white border border-slate-200 text-slate-700 hover:bg-slate-50 transition shadow-xs" title="Toggle Dark Mode" aria-label="Toggle Dark Mode">
           <i id="dark-mode-icon" data-lucide="moon" class="w-3.5 h-3.5 text-slate-600"></i>
         </button>
@@ -412,6 +449,37 @@
       <div class="flex items-center justify-between mb-3">
         <h3 class="text-base font-bold text-slate-900">Manage &amp; Sync</h3>
         <button id="btn-close-manage" type="button" class="p-1 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100"><i data-lucide="x" class="w-5 h-5"></i></button>
+      </div>
+
+      <!-- Display & Accessibility (Font Size + High Contrast) -->
+      <div class="mb-4 p-3.5 rounded-xl border border-indigo-200 bg-indigo-50/40 space-y-2.5">
+        <div class="flex items-center justify-between gap-2">
+          <div class="flex items-center gap-1.5">
+            <i data-lucide="type" class="w-4 h-4 text-indigo-600"></i>
+            <span class="text-xs font-bold text-indigo-900">Display &amp; Font Size</span>
+          </div>
+          <span id="font-scale-badge" class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-indigo-100 text-indigo-800 border border-indigo-200">100%</span>
+        </div>
+        <div class="grid grid-cols-4 gap-1.5">
+          <button type="button" data-font-preset="90" class="px-2 py-1.5 rounded-lg text-[11px] font-bold border border-slate-200 bg-white text-slate-700 hover:bg-slate-100 transition">Small</button>
+          <button type="button" data-font-preset="100" class="px-2 py-1.5 rounded-lg text-[11px] font-bold border border-slate-200 bg-white text-slate-700 hover:bg-slate-100 transition">Normal</button>
+          <button type="button" data-font-preset="115" class="px-2 py-1.5 rounded-lg text-[11px] font-bold border border-slate-200 bg-white text-slate-700 hover:bg-slate-100 transition">Large</button>
+          <button type="button" data-font-preset="130" class="px-2 py-1.5 rounded-lg text-[11px] font-bold border border-slate-200 bg-white text-slate-700 hover:bg-slate-100 transition">XL</button>
+        </div>
+        <div class="flex items-center gap-2">
+          <span class="text-[10px] font-bold text-slate-500">85%</span>
+          <input id="font-scale-slider" type="range" min="85" max="140" step="5" value="100" class="flex-1 accent-indigo-600 cursor-pointer" />
+          <span class="text-[10px] font-bold text-slate-500">140%</span>
+        </div>
+        <label class="flex items-center justify-between gap-2 pt-0.5 cursor-pointer">
+          <span class="text-[11px] font-semibold text-slate-700">High-Contrast / Clearer Text</span>
+          <input id="toggle-high-contrast" type="checkbox" class="w-4 h-4 accent-indigo-600 cursor-pointer" />
+        </label>
+        <div id="display-preview-box" class="p-2.5 rounded-lg border border-slate-200 bg-white space-y-0.5">
+          <div class="text-sm font-bold text-slate-800">Sample Task &bull; സാമ്പിൾ ടാസ്ക്</div>
+          <div class="text-[11px] text-slate-500">Due: 2027-01-05 &bull; Wraps cleanly without sideways scroll</div>
+        </div>
+        <p class="text-[10px] text-slate-500 leading-snug">Text-only scaling keeps cards compact. At <strong>Large/XL (115%+)</strong>, tight 2-column tab grids automatically switch to 1 column on phones.</p>
       </div>
 
       <!-- Google Drive Auto-Sync -->
@@ -4086,6 +4154,61 @@
       }
     }
     applyDarkMode();
+
+    function applyDisplayPrefs() {
+      const s = state.settings || {};
+      const pct = Math.max(85, Math.min(140, Number(s.fontScale) || 100));
+      const hc = !!s.highContrast;
+      const root = document.documentElement;
+      root.style.setProperty('--text-scale', (pct / 100).toFixed(2));
+      if (pct !== 100) root.setAttribute('data-font-scaled', '1');
+      else root.removeAttribute('data-font-scaled');
+      root.classList.toggle('font-large-reflow', pct >= 115);
+      root.classList.toggle('high-contrast', hc);
+
+      const badge = document.getElementById('font-scale-badge');
+      if (badge) badge.textContent = `${pct}%`;
+      const slider = document.getElementById('font-scale-slider');
+      if (slider && Number(slider.value) !== pct) slider.value = String(pct);
+      const hcToggle = document.getElementById('toggle-high-contrast');
+      if (hcToggle) hcToggle.checked = hc;
+      document.querySelectorAll('[data-font-preset]').forEach(btn => {
+        const active = Number(btn.dataset.fontPreset) === pct;
+        btn.className = active
+          ? 'px-2 py-1.5 rounded-lg text-[11px] font-bold border border-indigo-600 bg-indigo-600 text-white transition'
+          : 'px-2 py-1.5 rounded-lg text-[11px] font-bold border border-slate-200 bg-white text-slate-700 hover:bg-slate-100 transition';
+      });
+    }
+    applyDisplayPrefs();
+
+    function setFontScale(pct, showMsg = false) {
+      state.settings = state.settings || {};
+      const clamped = Math.max(85, Math.min(140, Math.round(Number(pct) / 5) * 5));
+      state.settings.fontScale = clamped;
+      saveState(true);
+      applyDisplayPrefs();
+      if (showMsg) showToast(`Font size: ${clamped}%`);
+    }
+
+    document.getElementById('btn-font-dec').addEventListener('click', () => {
+      setFontScale((Number(state.settings && state.settings.fontScale) || 100) - 10, true);
+    });
+    document.getElementById('btn-font-inc').addEventListener('click', () => {
+      setFontScale((Number(state.settings && state.settings.fontScale) || 100) + 10, true);
+    });
+    document.getElementById('font-scale-slider').addEventListener('input', (e) => {
+      setFontScale(e.target.value, false);
+    });
+    document.getElementById('toggle-high-contrast').addEventListener('change', (e) => {
+      state.settings = state.settings || {};
+      state.settings.highContrast = !!e.target.checked;
+      saveState(true);
+      applyDisplayPrefs();
+    });
+    document.addEventListener('click', (e) => {
+      const fp = e.target.closest('[data-font-preset]');
+      if (fp) setFontScale(fp.dataset.fontPreset, true);
+    });
 
     document.getElementById('btn-toggle-dark').addEventListener('click', () => {
       state.settings = state.settings || {};
