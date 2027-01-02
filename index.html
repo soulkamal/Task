@@ -140,7 +140,7 @@
         <div class="min-w-0">
           <div class="flex items-center gap-2 min-w-0">
             <h1 class="text-lg sm:text-xl font-extrabold text-slate-900 tracking-tight truncate">Task &amp; Habit Planner</h1>
-            <span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-100 text-amber-800 border border-amber-300 shrink-0" title="App version codename">Clementine</span>
+            <span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-100 text-amber-800 border border-amber-300 shrink-0" title="App version codename">Dragonfruit</span>
           </div>
           <p class="text-[11px] text-slate-500 font-medium">3-level unified planner &bull; Private Drive Sync</p>
         </div>
@@ -2050,6 +2050,61 @@
         return `${controlsHtml}<div class="space-y-2.5">${sectionsHtml}</div>`;
       }
 
+      // Collapsible section grouping when viewing All Sub-tabs or All Nested tabs
+      if (u.activeTabId !== 'today' && u.activeTabId !== 'tracker' && ungrouped.length > 0 && (!u.activeSubId || !u.activeNestedId)) {
+        const scopeMode = !u.activeSubId ? 'sub' : 'nested';
+        const scopeBucket = new Map();
+        ungrouped.forEach(it => {
+          const bc = getBreadcrumb(it.tabId, it.subId, it.nestedId);
+          const label = scopeMode === 'sub' ? (bc.subName || 'General') : (bc.nestedName || 'General');
+          if (!scopeBucket.has(label)) scopeBucket.set(label, []);
+          scopeBucket.get(label).push(it);
+        });
+        const sKeys = Array.from(scopeBucket.keys());
+        // Only show collapsible sections when there are 2+ distinct buckets (or 1 named bucket with items)
+        if (sKeys.length >= 2) {
+          const cMap = (u.collapsedScopeGroups && typeof u.collapsedScopeGroups === 'object') ? u.collapsedScopeGroups : {};
+          const prefix = `${u.activeTabId}:${u.activeSubId || 'all'}:${scopeMode}:`;
+          const anyCol = sKeys.some(k => !!cMap[prefix + k]);
+          const allCol = sKeys.every(k => !!cMap[prefix + k]);
+          const scopeLabel = scopeMode === 'sub' ? 'sub-tabs' : 'nested tabs';
+          const barHtml = `
+            <div class="flex flex-wrap items-center justify-between gap-2 pb-1">
+              <span class="text-[11px] font-bold text-slate-500 whitespace-nowrap">${ungrouped.length} item${ungrouped.length === 1 ? '' : 's'} &bull; ${sKeys.length} ${scopeLabel}</span>
+              <div class="flex items-center gap-1.5">
+                <button type="button" data-scope-expand-all="${escapeHtml(prefix)}" class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-[11px] font-bold border transition whitespace-nowrap ${!anyCol ? 'bg-slate-100 text-slate-400 border-slate-200 cursor-default' : 'bg-white text-slate-700 border-slate-300 hover:bg-slate-50'}">
+                  <i data-lucide="chevrons-down" class="w-3.5 h-3.5"></i>
+                  <span>Expand All</span>
+                </button>
+                <button type="button" data-scope-collapse-all="${escapeHtml(prefix)}" data-scope-keys="${escapeHtml(JSON.stringify(sKeys))}" class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-[11px] font-bold border transition whitespace-nowrap ${allCol ? 'bg-slate-100 text-slate-400 border-slate-200 cursor-default' : 'bg-white text-slate-700 border-slate-300 hover:bg-slate-50'}">
+                  <i data-lucide="chevrons-up" class="w-3.5 h-3.5"></i>
+                  <span>Collapse All</span>
+                </button>
+              </div>
+            </div>
+          `;
+          const sHtml = sKeys.map(k => {
+            const list = scopeBucket.get(k) || [];
+            const fullKey = prefix + k;
+            const isClosed = q ? false : !!cMap[fullKey];
+            const accent = scopeMode === 'sub' ? 'border-l-4 border-l-sky-500' : 'border-l-4 border-l-violet-500';
+            return `
+              <div class="rounded-2xl border border-slate-200/90 ${accent} bg-white overflow-hidden shadow-xs">
+                <button type="button" data-scope-toggle-group="${escapeHtml(fullKey)}" class="w-full flex items-center justify-between gap-2 px-3.5 py-2.5 bg-slate-50 hover:bg-slate-100 transition text-left">
+                  <div class="flex items-center gap-2 min-w-0">
+                    <i data-lucide="${isClosed ? 'chevron-right' : 'chevron-down'}" class="w-4 h-4 text-slate-500 shrink-0"></i>
+                    <h3 class="text-xs font-extrabold uppercase tracking-wider text-slate-700 truncate">${escapeHtml(k)}</h3>
+                  </div>
+                  <span class="px-2 py-0.5 rounded-full bg-slate-200/80 text-slate-700 text-[11px] font-bold whitespace-nowrap shrink-0">${list.length} item${list.length === 1 ? '' : 's'}</span>
+                </button>
+                ${isClosed ? '' : `<div class="p-2.5 space-y-2.5">${list.map(renderItemCard).join('')}</div>`}
+              </div>
+            `;
+          }).join('');
+          return `${groupsHtml}${barHtml}<div class="space-y-2.5">${sHtml}</div>${emptyState}`;
+        }
+      }
+
       return `${groupsHtml}${ungrouped.map(renderItemCard).join('')}${emptyState}`;
     }
 
@@ -2703,6 +2758,35 @@
       }
 
       // Tracker section expand/collapse
+      // Sub-tab / Nested-tab All View Group Expand/Collapse
+      const scopeToggle = e.target.closest('[data-scope-toggle-group]');
+      if (scopeToggle) {
+        const key = scopeToggle.dataset.scopeToggleGroup;
+        if (!state.ui.collapsedScopeGroups || typeof state.ui.collapsedScopeGroups !== 'object') state.ui.collapsedScopeGroups = {};
+        if (state.ui.collapsedScopeGroups[key]) delete state.ui.collapsedScopeGroups[key];
+        else state.ui.collapsedScopeGroups[key] = true;
+        saveState(); render(); return;
+      }
+      const scopeExp = e.target.closest('[data-scope-expand-all]');
+      if (scopeExp) {
+        const prefix = scopeExp.dataset.scopeExpandAll;
+        if (state.ui.collapsedScopeGroups && typeof state.ui.collapsedScopeGroups === 'object') {
+          Object.keys(state.ui.collapsedScopeGroups).forEach(k => {
+            if (k.startsWith(prefix)) delete state.ui.collapsedScopeGroups[k];
+          });
+        }
+        saveState(); render(); return;
+      }
+      const scopeCol = e.target.closest('[data-scope-collapse-all]');
+      if (scopeCol) {
+        const prefix = scopeCol.dataset.scopeCollapseAll;
+        let keys = [];
+        try { keys = JSON.parse(scopeCol.dataset.scopeKeys || '[]'); } catch {}
+        if (!state.ui.collapsedScopeGroups || typeof state.ui.collapsedScopeGroups !== 'object') state.ui.collapsedScopeGroups = {};
+        keys.forEach(k => { state.ui.collapsedScopeGroups[prefix + k] = true; });
+        saveState(); render(); return;
+      }
+
       // Today Tab Group Expand/Collapse
       const todayToggle = e.target.closest('[data-today-toggle-group]');
       if (todayToggle) {
