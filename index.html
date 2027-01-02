@@ -58,6 +58,18 @@
     html.high-contrast.dark-mode .border-slate-200,
     html.high-contrast.dark-mode .border-slate-200\/90 { border-color: #475569 !important; }
     html.dark-mode #display-preview-box { background-color: #0f172a !important; border-color: #334155 !important; }
+    .title-swipe-row {
+      overflow-x: auto;
+      white-space: nowrap;
+      -webkit-overflow-scrolling: touch;
+      scrollbar-width: none;
+      -ms-overflow-style: none;
+      padding-right: 1.5rem;
+      mask-image: linear-gradient(to right, #000 88%, transparent 100%);
+      -webkit-mask-image: linear-gradient(to right, #000 88%, transparent 100%);
+      touch-action: pan-x;
+    }
+    .title-swipe-row::-webkit-scrollbar { display: none; }
     /* Dark Mode Overrides */
     html.dark-mode, html.dark-mode body { background: #0b1120 !important; color: #e2e8f0 !important; }
     html.dark-mode .bg-white { background-color: #131c31 !important; color: #e2e8f0; }
@@ -128,7 +140,7 @@
         <div class="min-w-0">
           <div class="flex items-center gap-2 min-w-0">
             <h1 class="text-lg sm:text-xl font-extrabold text-slate-900 tracking-tight truncate">Task &amp; Habit Planner</h1>
-            <span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-100 text-amber-800 border border-amber-300 shrink-0" title="App version codename">Raspberry</span>
+            <span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-100 text-amber-800 border border-amber-300 shrink-0" title="App version codename">Clementine</span>
           </div>
           <p class="text-[11px] text-slate-500 font-medium">3-level unified planner &bull; Private Drive Sync</p>
         </div>
@@ -475,6 +487,13 @@
           <span class="text-[11px] font-semibold text-slate-700">High-Contrast / Clearer Text</span>
           <input id="toggle-high-contrast" type="checkbox" class="w-4 h-4 accent-indigo-600 cursor-pointer" />
         </label>
+        <div class="flex items-center justify-between gap-2 pt-1 border-t border-indigo-200/70">
+          <span class="text-[11px] font-semibold text-slate-700">Long Titles (Tracker)</span>
+          <div class="inline-flex rounded-lg border border-slate-200 bg-white overflow-hidden">
+            <button type="button" data-title-mode="wrap" class="px-2.5 py-1 text-[10px] font-bold transition">Wrap</button>
+            <button type="button" data-title-mode="swipe" class="px-2.5 py-1 text-[10px] font-bold transition">Swipe</button>
+          </div>
+        </div>
         <div id="display-preview-box" class="p-2.5 rounded-lg border border-slate-200 bg-white space-y-0.5">
           <div class="text-sm font-bold text-slate-800">Sample Task &bull; സാമ്പിൾ ടാസ്ക്</div>
           <div class="text-[11px] text-slate-500">Due: 2027-01-05 &bull; Wraps cleanly without sideways scroll</div>
@@ -1799,17 +1818,18 @@
                   else if (warn) daysClass = 'bg-amber-500/25 text-amber-200 border-amber-400/60';
                   else if (days !== null && days >= 1) daysClass = 'bg-white/15 text-white border-white/30';
                   return `
-                    <div role="button" tabindex="0" data-track-log="${escapeHtml(it.id)}" class="flex items-center justify-between gap-3 px-4 py-3.5 rounded-2xl bg-slate-900 border ${pal.border} shadow-md cursor-pointer select-none active:scale-[0.98] transition hover:brightness-110">
-                      <div class="min-w-0 flex-1">
-                        <div class="text-sm sm:text-base font-bold ${pal.title} truncate">${escapeHtml(it.title)}</div>
-                        <div class="flex flex-wrap items-center gap-1.5 mt-1.5">
+                    <div role="button" tabindex="0" data-track-log="${escapeHtml(it.id)}" class="flex flex-col gap-2 px-4 py-3.5 rounded-2xl bg-slate-900 border ${pal.border} shadow-md cursor-pointer select-none active:scale-[0.98] transition hover:brightness-110">
+                      ${(state.settings && state.settings.titleDisplayMode === 'swipe')
+                        ? `<div data-swipe-title="1" class="title-swipe-row text-sm sm:text-base font-bold ${pal.title} leading-snug">${escapeHtml(it.title)}</div>`
+                        : `<div class="text-sm sm:text-base font-bold ${pal.title} break-words leading-snug">${escapeHtml(it.title)}</div>`}
+                      <div class="flex items-end justify-between gap-2.5">
+                        <div class="min-w-0 flex-1 flex flex-wrap items-center gap-1.5">
                           <span class="px-2 py-0.5 rounded-md text-xs font-extrabold tracking-wide border ${daysClass}">${escapeHtml(formatDaysAgo(it))}</span>
                           <span class="px-1.5 py-0.5 rounded-md text-[10px] font-bold border ${pal.badge}">&times;${count}</span>
                           ${bc.subName ? `<span class="px-1.5 py-0.5 rounded-md text-[10px] font-medium bg-slate-800 text-slate-300 border border-slate-700">${escapeHtml(bc.subName)}</span>` : ''}
                           ${bc.nestedName ? `<span class="px-1.5 py-0.5 rounded-md text-[10px] font-medium bg-slate-800 text-slate-300 border border-slate-700">${escapeHtml(bc.nestedName)}</span>` : ''}
                         </div>
-                      </div>
-                      <div class="flex items-center gap-2 shrink-0">
+                        <div class="flex items-center gap-2 shrink-0">
                         <button type="button" data-track-cal="${escapeHtml(it.id)}" class="p-2 rounded-xl text-slate-300 hover:text-white hover:bg-slate-800 transition" title="Calendar &amp; Edit Tracker">
                           <i data-lucide="calendar-days" class="w-4 h-4"></i>
                         </button>
@@ -1818,6 +1838,7 @@
                         </button>
                         <div class="w-11 h-11 rounded-xl flex items-center justify-center ${warn ? 'bg-amber-500/20 text-amber-300 border border-amber-400/50' : `${pal.btn} bg-slate-800 border border-slate-700`}">
                           <i data-lucide="${warn ? 'alert-triangle' : 'rotate-cw'}" class="w-6 h-6"></i>
+                        </div>
                         </div>
                       </div>
                     </div>
@@ -4178,6 +4199,13 @@
           ? 'px-2 py-1.5 rounded-lg text-[11px] font-bold border border-indigo-600 bg-indigo-600 text-white transition'
           : 'px-2 py-1.5 rounded-lg text-[11px] font-bold border border-slate-200 bg-white text-slate-700 hover:bg-slate-100 transition';
       });
+      const tMode = s.titleDisplayMode === 'swipe' ? 'swipe' : 'wrap';
+      document.querySelectorAll('[data-title-mode]').forEach(btn => {
+        const active = btn.dataset.titleMode === tMode;
+        btn.className = active
+          ? 'px-2.5 py-1 text-[10px] font-bold bg-indigo-600 text-white transition'
+          : 'px-2.5 py-1 text-[10px] font-bold bg-white text-slate-700 hover:bg-slate-100 transition';
+      });
     }
     applyDisplayPrefs();
 
@@ -4208,7 +4236,37 @@
     document.addEventListener('click', (e) => {
       const fp = e.target.closest('[data-font-preset]');
       if (fp) setFontScale(fp.dataset.fontPreset, true);
+      const tm = e.target.closest('[data-title-mode]');
+      if (tm) {
+        state.settings = state.settings || {};
+        state.settings.titleDisplayMode = tm.dataset.titleMode === 'swipe' ? 'swipe' : 'wrap';
+        saveState(true);
+        applyDisplayPrefs();
+        render();
+        showToast(state.settings.titleDisplayMode === 'swipe' ? 'Long titles: Swipe (1-Line)' : 'Long titles: Wrap (Full)');
+      }
     });
+
+    // Guard against accidental Tracker +1 tap when swiping a long title horizontally
+    let _swipeStartX = 0, _swipeMoved = false;
+    document.addEventListener('touchstart', (e) => {
+      if (e.target.closest('[data-swipe-title]')) {
+        _swipeStartX = e.touches && e.touches[0] ? e.touches[0].clientX : 0;
+        _swipeMoved = false;
+      }
+    }, { passive: true });
+    document.addEventListener('touchmove', (e) => {
+      if (e.target.closest('[data-swipe-title]') && e.touches && e.touches[0]) {
+        if (Math.abs(e.touches[0].clientX - _swipeStartX) > 6) _swipeMoved = true;
+      }
+    }, { passive: true });
+    document.addEventListener('click', (e) => {
+      if (e.target.closest('[data-swipe-title]') && _swipeMoved) {
+        e.stopPropagation();
+        e.preventDefault();
+        _swipeMoved = false;
+      }
+    }, true);
 
     document.getElementById('btn-toggle-dark').addEventListener('click', () => {
       state.settings = state.settings || {};
