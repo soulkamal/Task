@@ -146,7 +146,7 @@
         <div class="min-w-0">
           <h1 class="text-lg sm:text-xl font-extrabold text-slate-900 tracking-tight truncate">Task &amp; Habit Planner</h1>
           <div class="flex flex-wrap items-center gap-1.5 mt-0.5">
-            <span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-100 text-amber-800 border border-amber-300 shrink-0" title="App version codename">Kumquat</span>
+            <span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-100 text-amber-800 border border-amber-300 shrink-0" title="App version codename">Lime</span>
             <p class="text-[11px] text-slate-500 font-medium">3-level unified planner &bull; Private Drive Sync</p>
           </div>
         </div>
@@ -4281,6 +4281,8 @@ User question: ${q}`;
     });
     document.getElementById('btn-close-ai').addEventListener('click', () => {
       document.getElementById('ai-modal').classList.add('hidden');
+      if (window._aiVoiceSilenceTimer) { clearTimeout(window._aiVoiceSilenceTimer); window._aiVoiceSilenceTimer = null; }
+      window._aiVoiceCancelled = true;
       if (window._activeAiRec) { try { window._activeAiRec.stop(); } catch (e) {} window._activeAiRec = null; }
       if ('speechSynthesis' in window) window.speechSynthesis.cancel();
     });
@@ -4328,11 +4330,17 @@ User question: ${q}`;
       });
     });
     window._activeAiRec = null;
+    window._aiVoiceSilenceTimer = null;
+    window._aiVoiceCancelled = false;
+    window._aiVoiceStartedAt = 0;
     document.getElementById('btn-ai-mic').addEventListener('click', () => {
       const micBtn = document.getElementById('btn-ai-mic');
+      const inp = document.getElementById('ai-input');
       if (window._activeAiRec) {
+        // Ignore ultra-quick accidental double-tap/ghost-click within 450ms of start
+        if (Date.now() - window._aiVoiceStartedAt < 450) return;
+        if (window._aiVoiceSilenceTimer) { clearTimeout(window._aiVoiceSilenceTimer); window._aiVoiceSilenceTimer = null; }
         try { window._activeAiRec.stop(); } catch (e) {}
-        window._activeAiRec = null;
         return;
       }
       const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
@@ -4340,31 +4348,63 @@ User question: ${q}`;
       const rec = new SR();
       const lang = getAiLang();
       rec.lang = lang;
-      rec.interimResults = false;
+      rec.continuous = true;
+      rec.interimResults = true;
       rec.maxAlternatives = 1;
+      let finalText = '';
+      let latestText = '';
+      let sent = false;
+      window._aiVoiceCancelled = false;
       const idleCls = 'p-2 rounded-xl bg-slate-100 text-slate-600 hover:bg-emerald-100 hover:text-emerald-700 shrink-0';
       const liveCls = 'p-2 rounded-xl bg-rose-600 text-white animate-pulse shrink-0';
+      const finalizeAndSend = () => {
+        if (window._aiVoiceSilenceTimer) { clearTimeout(window._aiVoiceSilenceTimer); window._aiVoiceSilenceTimer = null; }
+        if (sent || window._aiVoiceCancelled) return;
+        const msg = (finalText || latestText || '').trim();
+        if (msg.length >= 2) {
+          sent = true;
+          inp.value = '';
+          askAi(msg);
+        }
+      };
       rec.onstart = () => {
         window._activeAiRec = rec;
+        window._aiVoiceStartedAt = Date.now();
         micBtn.className = liveCls;
-        showToast(lang === 'ml-IN' ? 'കേൾക്കുന്നു... മലയാളത്തിൽ സംസാരിക്കൂ' : 'Listening... speak now');
+        inp.value = '';
+        showToast(lang === 'ml-IN' ? 'കേൾക്കുന്നു... സംസാരിച്ച് കഴിഞ്ഞാൽ മൈക്ക് വീണ്ടും അമർത്തൂ' : 'Listening... tap mic again when done');
       };
       rec.onresult = (ev) => {
-        const txt = (ev.results?.[0]?.[0]?.transcript || '').trim();
-        if (txt) {
-          document.getElementById('ai-input').value = '';
-          askAi(txt);
+        let interim = '';
+        let f = '';
+        for (let i = 0; i < ev.results.length; i++) {
+          const piece = (ev.results[i][0]?.transcript || '').trim();
+          if (!piece) continue;
+          if (ev.results[i].isFinal) f += (f ? ' ' : '') + piece;
+          else interim += (interim ? ' ' : '') + piece;
+        }
+        finalText = f;
+        latestText = (f + (f && interim ? ' ' : '') + interim).trim();
+        if (latestText) {
+          inp.value = latestText;
+          if (window._aiVoiceSilenceTimer) clearTimeout(window._aiVoiceSilenceTimer);
+          window._aiVoiceSilenceTimer = setTimeout(() => {
+            try { rec.stop(); } catch (e) {}
+          }, 2800);
         }
       };
       rec.onerror = (ev) => {
         const err = ev?.error || 'unknown';
+        if (err === 'aborted') return;
         if (err === 'not-allowed') showToast('Mic permission denied.');
-        else if (err === 'no-speech') showToast(lang === 'ml-IN' ? 'ശബ്ദം കേട്ടില്ല, വീണ്ടും ശ്രമിക്കൂ' : 'No speech detected.');
-        else showToast(`Voice error: ${err}`);
+        else if (err === 'no-speech') {
+          if (!latestText) showToast(lang === 'ml-IN' ? 'ശബ്ദം കേട്ടില്ല, വീണ്ടും ശ്രമിക്കൂ' : 'No speech detected.');
+        } else showToast(`Voice error: ${err}`);
       };
       rec.onend = () => {
         window._activeAiRec = null;
         micBtn.className = idleCls;
+        finalizeAndSend();
       };
       try {
         rec.start();
