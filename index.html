@@ -140,7 +140,7 @@
         <div class="min-w-0">
           <div class="flex items-center gap-2 min-w-0">
             <h1 class="text-lg sm:text-xl font-extrabold text-slate-900 tracking-tight truncate">Task &amp; Habit Planner</h1>
-            <span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-100 text-amber-800 border border-amber-300 shrink-0" title="App version codename">Elderberry</span>
+            <span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-100 text-amber-800 border border-amber-300 shrink-0" title="App version codename">Feijoa</span>
           </div>
           <p class="text-[11px] text-slate-500 font-medium">3-level unified planner &bull; Private Drive Sync</p>
         </div>
@@ -1491,6 +1491,7 @@
     function renderHierarchyPanel(tab) {
       const u = state.ui;
       const activeSub = findSub(tab.id, u.activeSubId);
+      const activeNest = activeSub ? findNested(tab.id, activeSub.id, u.activeNestedId) : null;
       const subSearch = (u.comboSearch && u.comboSearch[`sub-${tab.id}`]) || '';
       const filteredSubs = subSearch
         ? (tab.subtabs || []).filter(sb => sb.name.toLowerCase().includes(subSearch.toLowerCase()))
