@@ -140,7 +140,7 @@
         <div class="min-w-0">
           <div class="flex items-center gap-2 min-w-0">
             <h1 class="text-lg sm:text-xl font-extrabold text-slate-900 tracking-tight truncate">Task &amp; Habit Planner</h1>
-            <span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-100 text-amber-800 border border-amber-300 shrink-0" title="App version codename">Dragonfruit</span>
+            <span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-100 text-amber-800 border border-amber-300 shrink-0" title="App version codename">Elderberry</span>
           </div>
           <p class="text-[11px] text-slate-500 font-medium">3-level unified planner &bull; Private Drive Sync</p>
         </div>
@@ -1514,36 +1514,41 @@
           ${subSearch ? `<div class="flex flex-wrap gap-1">${filteredSubs.length ? filteredSubs.map(sb => `<button type="button" data-select-sub="${escapeHtml(sb.id)}" class="px-2 py-1 rounded-lg text-[11px] font-semibold border ${u.activeSubId === sb.id ? 'bg-sky-600 text-white border-sky-600' : 'bg-white text-slate-700 border-slate-200 hover:bg-sky-50'}">${escapeHtml(sb.name)}</button>`).join('') : '<span class="text-[11px] text-slate-400">No matching sub-tabs</span>'}</div>` : ''}
         </div>
       ` : `
-        <div class="tab-box-sub rounded-xl border border-sky-200 border-l-4 border-l-sky-500 bg-sky-50/40 p-2.5 space-y-2">
-          <div class="flex items-center justify-between gap-2">
-            <span class="text-[10px] font-bold uppercase tracking-wider text-sky-700 inline-flex items-center gap-1">
-              <i data-lucide="folder-tree" class="w-3 h-3"></i>
-              Sub-Tabs (${(tab.subtabs || []).length})
+        <div class="tab-box-sub rounded-xl border border-sky-200 border-l-4 border-l-sky-500 bg-sky-50/40 p-2.5 ${u.subFrameCollapsed ? '' : 'space-y-2'}">
+          <button type="button" data-toggle-sub-frame="1" class="w-full flex items-center justify-between gap-2 text-left">
+            <span class="text-[10px] font-bold uppercase tracking-wider text-sky-700 inline-flex items-center gap-1 min-w-0">
+              <i data-lucide="${u.subFrameCollapsed ? 'chevron-right' : 'chevron-down'}" class="w-3.5 h-3.5 shrink-0"></i>
+              <i data-lucide="folder-tree" class="w-3 h-3 shrink-0"></i>
+              <span class="truncate">Sub-Tabs (${(tab.subtabs || []).length})</span>
             </span>
-          </div>
-          <div class="grid grid-cols-2 sm:grid-cols-4 md:grid-cols-6 gap-1.5">
+            <span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-sky-600 text-white truncate max-w-[55%] shrink-0">${escapeHtml(activeSub ? activeSub.name : 'All')}</span>
+          </button>
+          ${u.subFrameCollapsed ? '' : `<div class="grid grid-cols-2 sm:grid-cols-4 md:grid-cols-6 gap-1.5">
             <button type="button" data-select-sub="" class="min-h-[36px] w-full flex items-center justify-center px-2 py-1.5 rounded-lg text-[11px] sm:text-xs font-semibold border transition ${!u.activeSubId ? 'bg-sky-600 text-white border-sky-600 shadow-xs ring-2 ring-sky-300/80' : 'tab-pill-idle bg-white text-slate-600 border-sky-200/80 hover:bg-sky-50'}">All</button>
             ${(tab.subtabs || []).map(sb => {
               const cnt = state.items.filter(x => x.tabId === tab.id && x.subId === sb.id && !x.done).length;
               const activeSubBtn = u.activeSubId === sb.id;
               return `<button type="button" data-select-sub="${escapeHtml(sb.id)}" title="${escapeHtml(sb.name)}" class="min-h-[36px] w-full flex items-center justify-between gap-1 px-2 py-1.5 rounded-lg text-[11px] sm:text-xs font-semibold border transition ${activeSubBtn ? 'bg-sky-600 text-white border-sky-600 shadow-xs ring-2 ring-sky-300/80' : 'tab-pill-idle bg-white text-slate-600 border-sky-200/80 hover:bg-sky-50'}"><span class="truncate text-left">${escapeHtml(sb.name)}</span>${cnt ? `<span class="px-1.5 py-0.2 rounded-full text-[9px] font-bold shrink-0 ${activeSubBtn ? 'bg-white/25 text-white' : 'tab-count-idle bg-sky-100 text-sky-800'}">${cnt}</span>` : ''}</button>`;
             }).join('')}
-          </div>
+          </div>`}
         </div>
       `;
 
       const level3Html = activeSub ? `
-        <div class="tab-box-nested rounded-xl border border-violet-200 border-l-4 border-l-violet-500 bg-violet-50/45 p-2.5 mt-2.5 ml-1 sm:ml-2 space-y-2">
-          <div class="flex flex-wrap items-center justify-between gap-2">
-            <span class="text-[10px] font-bold uppercase tracking-wider text-violet-700 flex items-center gap-1">
-              <i data-lucide="corner-down-right" class="w-3.5 h-3.5"></i>
-              ${escapeHtml(activeSub.name)} &bull; Nested Tabs (${(activeSub.nested || []).length})
+        <div class="tab-box-nested rounded-xl border border-violet-200 border-l-4 border-l-violet-500 bg-violet-50/45 p-2.5 mt-2.5 ml-1 sm:ml-2 ${u.nestedFrameCollapsed ? '' : 'space-y-2'}">
+          <button type="button" data-toggle-nested-frame="1" class="w-full flex items-center justify-between gap-2 text-left">
+            <span class="text-[10px] font-bold uppercase tracking-wider text-violet-700 inline-flex items-center gap-1 min-w-0">
+              <i data-lucide="${u.nestedFrameCollapsed ? 'chevron-right' : 'chevron-down'}" class="w-3.5 h-3.5 shrink-0"></i>
+              <i data-lucide="corner-down-right" class="w-3.5 h-3.5 shrink-0"></i>
+              <span class="truncate">${escapeHtml(activeSub.name)} &bull; Nested Tabs (${(activeSub.nested || []).length})</span>
             </span>
-            <div class="flex items-center gap-1">
-              <button type="button" data-action="create-nested" class="px-2 py-1 rounded-lg text-[10px] font-semibold bg-white text-violet-700 border border-violet-200 hover:bg-violet-100">+ Nested</button>
-              <button type="button" data-action="rename-sub" class="p-1 rounded-lg text-slate-400 hover:text-amber-700 hover:bg-amber-50" title="Rename sub-tab"><i data-lucide="pencil" class="w-3.5 h-3.5"></i></button>
-              <button type="button" data-action="delete-sub" class="p-1 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50" title="Delete sub-tab (history kept)"><i data-lucide="trash-2" class="w-3.5 h-3.5"></i></button>
-            </div>
+            <span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-violet-600 text-white truncate max-w-[45%] shrink-0">${escapeHtml(activeNest ? activeNest.name : 'All')}</span>
+          </button>
+          ${u.nestedFrameCollapsed ? '' : `
+          <div class="flex flex-wrap items-center justify-end gap-1">
+            <button type="button" data-action="create-nested" class="px-2 py-1 rounded-lg text-[10px] font-semibold bg-white text-violet-700 border border-violet-200 hover:bg-violet-100">+ Nested</button>
+            <button type="button" data-action="rename-sub" class="p-1 rounded-lg text-slate-400 hover:text-amber-700 hover:bg-amber-50" title="Rename sub-tab"><i data-lucide="pencil" class="w-3.5 h-3.5"></i></button>
+            <button type="button" data-action="delete-sub" class="p-1 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50" title="Delete sub-tab (history kept)"><i data-lucide="trash-2" class="w-3.5 h-3.5"></i></button>
           </div>
           <div class="grid grid-cols-2 sm:grid-cols-7 gap-1.5">
             <button type="button" data-select-nested="" title="All in ${escapeHtml(activeSub.name)}" class="min-h-[34px] w-full flex items-center justify-center px-1.5 py-1 rounded-lg text-[11px] font-semibold border transition ${!u.activeNestedId ? 'bg-violet-600 text-white border-violet-600 shadow-xs ring-2 ring-violet-300/80' : 'tab-pill-idle bg-white text-slate-600 border-violet-200/80 hover:bg-violet-50'}"><span class="truncate">All</span></button>
@@ -1560,6 +1565,7 @@
               <button type="button" data-action="delete-nested" class="px-2 py-0.5 rounded-md text-[10px] font-semibold border border-rose-200 bg-rose-50 text-rose-700 hover:bg-rose-100">Delete</button>
             </div>
           ` : ''}
+        `}
         </div>
       ` : '';
 
@@ -2128,15 +2134,27 @@
       `;
 
       const addForm = (u.activeTabId !== 'today' && u.activeTabId !== 'tracker') ? `
-        <form id="add-item-form" class="grid grid-cols-2 sm:grid-cols-12 gap-2 mb-3 p-3 rounded-xl bg-slate-50 border border-slate-200/80">
-          <input id="add-item-title" type="text" placeholder="Add new item..." class="col-span-2 sm:col-span-5 px-3 py-2 text-sm rounded-xl border border-slate-200 bg-white focus:outline-none focus:ring-2 focus:ring-emerald-500" required />
-          <select id="add-item-prio" class="col-span-1 sm:col-span-2 px-2 py-2 text-xs font-semibold rounded-xl border border-slate-200 bg-white">
-            ${PRIO_LIST.map(p => `<option value="${p}" ${p === 'Normal' ? 'selected' : ''}>${p}</option>`).join('')}
-          </select>
-          <input id="add-item-mins" type="number" min="0" max="600" value="15" placeholder="Min" class="col-span-1 sm:col-span-2 px-2 py-2 text-xs font-semibold rounded-xl border border-slate-200 bg-white" title="Estimated minutes" />
-          <input id="add-item-due" type="date" class="col-span-1 sm:col-span-2 px-2 py-2 text-xs rounded-xl border border-slate-200 bg-white" title="Optional Due Date" />
-          <button type="submit" class="col-span-1 sm:col-span-1 px-3 py-2 rounded-xl bg-emerald-600 text-white text-xs font-bold hover:bg-emerald-700 transition">Add</button>
-        </form>
+        <div class="mb-3 rounded-xl border border-slate-200/80 bg-slate-50 overflow-hidden">
+          <button type="button" data-toggle-add-form="1" class="w-full flex items-center justify-between gap-2 px-3 py-2 text-left hover:bg-slate-100 transition">
+            <span class="inline-flex items-center gap-1.5 text-xs font-bold text-emerald-700">
+              <i data-lucide="${u.addFormExpanded ? 'chevron-down' : 'chevron-right'}" class="w-3.5 h-3.5 shrink-0"></i>
+              <i data-lucide="plus-circle" class="w-3.5 h-3.5 shrink-0"></i>
+              <span>Add New Item</span>
+            </span>
+            <span class="text-[10px] font-bold text-slate-500">${u.addFormExpanded ? 'Hide' : 'Tap to add'}</span>
+          </button>
+          ${u.addFormExpanded ? `
+            <form id="add-item-form" class="grid grid-cols-2 sm:grid-cols-12 gap-2 p-3 pt-1 border-t border-slate-200/70">
+              <input id="add-item-title" type="text" placeholder="Add new item..." class="col-span-2 sm:col-span-5 px-3 py-2 text-sm rounded-xl border border-slate-200 bg-white focus:outline-none focus:ring-2 focus:ring-emerald-500" required />
+              <select id="add-item-prio" class="col-span-1 sm:col-span-2 px-2 py-2 text-xs font-semibold rounded-xl border border-slate-200 bg-white">
+                ${PRIO_LIST.map(p => `<option value="${p}" ${p === 'Normal' ? 'selected' : ''}>${p}</option>`).join('')}
+              </select>
+              <input id="add-item-mins" type="number" min="0" max="600" value="15" placeholder="Min" class="col-span-1 sm:col-span-2 px-2 py-2 text-xs font-semibold rounded-xl border border-slate-200 bg-white" title="Estimated minutes" />
+              <input id="add-item-due" type="date" class="col-span-1 sm:col-span-2 px-2 py-2 text-xs rounded-xl border border-slate-200 bg-white" title="Optional Due Date" />
+              <button type="submit" class="col-span-1 sm:col-span-1 px-3 py-2 rounded-xl bg-emerald-600 text-white text-xs font-bold hover:bg-emerald-700 transition">Add</button>
+            </form>
+          ` : ''}
+        </div>
       ` : '';
 
       return `<div class="bg-white rounded-2xl border border-slate-200/90 p-3.5 sm:p-4 shadow-xs">${addForm}${prioBar}${searchBar}<div id="items-results-wrap" class="space-y-2.5">${renderItemsResultsHtml()}</div></div>`;
@@ -2758,6 +2776,29 @@
       }
 
       // Tracker section expand/collapse
+      // Add New Item Form Expand/Collapse
+      if (e.target.closest('[data-toggle-add-form]')) {
+        state.ui.addFormExpanded = !state.ui.addFormExpanded;
+        saveState(); render();
+        if (state.ui.addFormExpanded) {
+          setTimeout(() => {
+            const inp = document.getElementById('add-item-title');
+            if (inp) inp.focus();
+          }, 50);
+        }
+        return;
+      }
+
+      // Sub-tab & Nested-tab Frame Expand/Collapse
+      if (e.target.closest('[data-toggle-sub-frame]')) {
+        state.ui.subFrameCollapsed = !state.ui.subFrameCollapsed;
+        saveState(); render(); return;
+      }
+      if (e.target.closest('[data-toggle-nested-frame]')) {
+        state.ui.nestedFrameCollapsed = !state.ui.nestedFrameCollapsed;
+        saveState(); render(); return;
+      }
+
       // Sub-tab / Nested-tab All View Group Expand/Collapse
       const scopeToggle = e.target.closest('[data-scope-toggle-group]');
       if (scopeToggle) {
