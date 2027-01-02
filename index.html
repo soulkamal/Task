@@ -95,7 +95,7 @@
         <div class="min-w-0">
           <div class="flex items-center gap-2 min-w-0">
             <h1 class="text-lg sm:text-xl font-extrabold text-slate-900 tracking-tight truncate">Task &amp; Habit Planner</h1>
-            <span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-100 text-amber-800 border border-amber-300 shrink-0" title="App version codename">Pomelo</span>
+            <span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-100 text-amber-800 border border-amber-300 shrink-0" title="App version codename">Quince</span>
           </div>
           <p class="text-[11px] text-slate-500 font-medium">3-level unified planner &bull; Private Drive Sync</p>
         </div>
@@ -552,6 +552,14 @@
       const m = String(d.getMonth() + 1).padStart(2, '0');
       const day = String(d.getDate()).padStart(2, '0');
       return `${y}-${m}-${day}`;
+    }
+
+    function getLocalTimeStr(d = new Date()) {
+      let h = d.getHours();
+      const m = String(d.getMinutes()).padStart(2, '0');
+      const ampm = h >= 12 ? 'PM' : 'AM';
+      h = h % 12 || 12;
+      return `${h}:${m} ${ampm}`;
     }
     function getStartOfWeekStr(dateStr) {
       const parts = (dateStr || getLocalDateStr()).split('-').map(Number);
@@ -1300,6 +1308,8 @@
         tabName: bc.tabName, subName: bc.subName, nestedName: bc.nestedName,
         title: it ? it.title : t.title,
         date: getLocalDateStr(),
+        time: getLocalTimeStr(),
+        completedAt: Date.now(),
         durationSec: sec,
         mins: Math.max(1, Math.round(sec / 60)),
         notes: it ? (it.notes || '') : ''
@@ -1992,7 +2002,11 @@
       const u = state.ui;
       const scoped = state.history.filter(histInScope);
       const filtered = scoped.filter(h => matchesPeriod(h.date, u.histPeriod, u.histDate))
-        .sort((a, b) => String(b.date || '').localeCompare(String(a.date || '')));
+        .sort((a, b) => {
+          const dc = String(b.date || '').localeCompare(String(a.date || ''));
+          if (dc !== 0) return dc;
+          return (Number(b.completedAt) || 0) - (Number(a.completedAt) || 0);
+        });
       const totalSec = filtered.reduce((sum, h) => sum + getEntrySec(h), 0);
       const rowsHtml = filtered.length === 0
         ? `<div class="rounded-xl border border-dashed border-slate-200 p-8 text-center text-sm text-slate-500">No history logged for <strong>${escapeHtml(periodLabel(u.histPeriod, u.histDate))}</strong>.</div>`
@@ -2006,7 +2020,7 @@
                   <span class="mt-0.5 w-5 h-5 rounded-md bg-emerald-600 text-white flex items-center justify-center shrink-0"><i data-lucide="check" class="w-3.5 h-3.5"></i></span>
                   <div class="min-w-0">
                     <div class="flex flex-wrap items-center gap-1.5">
-                      <span class="px-2 py-0.5 rounded-md text-[10px] font-bold bg-white text-emerald-800 border border-emerald-200">${escapeHtml(h.date || '')}</span>
+                      <span class="px-2 py-0.5 rounded-md text-[10px] font-bold bg-white text-emerald-800 border border-emerald-200">${escapeHtml(h.date || '')}</span>${h.time ? `<span class="px-2 py-0.5 rounded-md text-[10px] font-bold bg-indigo-50 text-indigo-700 border border-indigo-200">${escapeHtml(h.time)}</span>` : ''}
                       ${h.dueDate ? `<span class="px-2 py-0.5 rounded-md text-[10px] font-medium bg-slate-100 text-slate-600 border border-slate-200">Due: ${escapeHtml(h.dueDate)}</span>` : ''}
                       ${h.tabName ? `<span class="px-2 py-0.5 rounded-md text-[10px] font-semibold bg-slate-100 text-slate-700 border border-slate-200">${escapeHtml(h.tabName)}</span>` : ''}
                       ${h.subName ? `<span class="px-2 py-0.5 rounded-md text-[10px] font-semibold bg-sky-50 text-sky-800 border border-sky-200">${escapeHtml(h.subName)}</span>` : ''}
@@ -2687,6 +2701,8 @@
           tabName: bc.tabName, subName: bc.subName, nestedName: bc.nestedName,
           title: it.title,
           date: dt,
+          time: getLocalTimeStr(),
+          completedAt: Date.now(),
           dueDate: it.dueDate || '',
           durationSec: (Number(it.mins) || 0) * 60,
           mins: Number(it.mins) || 0,
@@ -2796,7 +2812,7 @@
               id: uid('hist'), itemId: it.id,
               tabId: it.tabId, subId: it.subId, nestedId: it.nestedId,
               tabName: bc.tabName, subName: bc.subName, nestedName: bc.nestedName,
-              title: it.title, date: dt, dueDate: it.dueDate || '', durationSec: (Number(it.mins) || 0) * 60,
+              title: it.title, date: dt, time: getLocalTimeStr(), completedAt: Date.now(), dueDate: it.dueDate || '', durationSec: (Number(it.mins) || 0) * 60,
               mins: Number(it.mins) || 0, notes: it.notes || ''
             });
             const nextDue = advanceRecurrenceDate(it.dueDate || dt, recur);
@@ -2829,7 +2845,7 @@
               id: uid('hist'), itemId: it.id,
               tabId: it.tabId, subId: it.subId, nestedId: it.nestedId,
               tabName: bc.tabName, subName: bc.subName, nestedName: bc.nestedName,
-              title: it.title, date: dt, dueDate: it.dueDate || '', durationSec: (Number(it.mins) || 0) * 60,
+              title: it.title, date: dt, time: getLocalTimeStr(), completedAt: Date.now(), dueDate: it.dueDate || '', durationSec: (Number(it.mins) || 0) * 60,
               mins: Number(it.mins) || 0, notes: it.notes || ''
             });
             showToast('Marked done & logged to History!');

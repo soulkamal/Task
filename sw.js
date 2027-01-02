@@ -1,4 +1,4 @@
-const CACHE_NAME = 'task-planner-offline-v29';
+const CACHE_NAME = 'task-planner-offline-v30';
 const APP_ASSETS = [
   './',
   './index.html',
