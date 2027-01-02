@@ -146,7 +146,7 @@
         <div class="min-w-0">
           <h1 class="text-lg sm:text-xl font-extrabold text-slate-900 tracking-tight truncate">Task &amp; Habit Planner</h1>
           <div class="flex flex-wrap items-center gap-1.5 mt-0.5">
-            <span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-100 text-amber-800 border border-amber-300 shrink-0" title="App version codename">Lime</span>
+            <span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-100 text-amber-800 border border-amber-300 shrink-0" title="App version codename">Mandarin</span>
             <p class="text-[11px] text-slate-500 font-medium">3-level unified planner &bull; Private Drive Sync</p>
           </div>
         </div>
@@ -4087,7 +4087,93 @@
       bSaved.className = isSaved ? actCls : idlCls;
       if (isSaved) renderSavedNotesList();
     }
-    function addAiMsg(role, text, allowAutoSpeak = false, saveableQ = '') {
+    function buildAiTabSchema() {
+      const tabs = Array.isArray(state.tabs) ? state.tabs : [];
+      return tabs.map(t => {
+        const subs = (t.subtabs || []).map(sb => {
+          const nsts = (sb.nested || []).map(n => `${n.name} (${n.id})`).join(', ');
+          return `  - Sub: ${sb.name} (${sb.id})${nsts ? ' | Nested: ' + nsts : ''}`;
+        }).join('\n');
+        return `- Tab: ${t.name} (${t.id})${subs ? '\n' + subs : ''}`;
+      }).join('\n');
+    }
+    function extractAiTaskAction(rawText) {
+      const m = String(rawText || '').match(/```TASK_ACTION\s*([\s\S]*?)```/i);
+      if (!m) return { cleanText: String(rawText || '').trim(), action: null };
+      const cleanText = String(rawText || '').replace(m[0], '').trim();
+      let parsed = null;
+      try {
+        parsed = JSON.parse(m[1].trim());
+      } catch (e) {
+        return { cleanText, action: null };
+      }
+      if (!parsed || !String(parsed.title || '').trim()) return { cleanText, action: null };
+      const tabs = Array.isArray(state.tabs) ? state.tabs : [];
+      const fallbackTabId = (state.ui && state.ui.activeTabId && state.ui.activeTabId !== 'today' && state.ui.activeTabId !== 'tracker')
+        ? state.ui.activeTabId
+        : (tabs[0]?.id || '');
+      let tabObj = tabs.find(t => t.id === parsed.tabId) || tabs.find(t => String(t.name || '').toLowerCase() === String(parsed.tabName || '').toLowerCase());
+      if (!tabObj) tabObj = tabs.find(t => t.id === fallbackTabId) || tabs[0] || null;
+      let subObj = null;
+      let nestObj = null;
+      if (tabObj) {
+        subObj = (tabObj.subtabs || []).find(sb => sb.id === parsed.subId) || null;
+        if (subObj && parsed.nestedId) {
+          nestObj = (subObj.nested || []).find(n => n.id === parsed.nestedId) || null;
+        }
+      }
+      const validPrio = PRIO_LIST.includes(parsed.priority) ? parsed.priority : 'Normal';
+      const validRec = ['none', 'daily', 'weekly', 'monthly', 'yearly'].includes(parsed.recurrence) ? parsed.recurrence : 'none';
+      const dueRaw = String(parsed.dueDate || '').trim();
+      const dueValid = /^\d{4}-\d{2}-\d{2}$/.test(dueRaw) ? dueRaw : '';
+      const minsVal = Math.max(0, Math.min(480, parseInt(parsed.mins, 10) || 15));
+      return {
+        cleanText,
+        action: {
+          title: String(parsed.title).trim(),
+          tabId: tabObj ? tabObj.id : '',
+          tabName: tabObj ? tabObj.name : 'General',
+          subId: subObj ? subObj.id : '',
+          subName: subObj ? subObj.name : '',
+          nestedId: nestObj ? nestObj.id : '',
+          nestedName: nestObj ? nestObj.name : '',
+          priority: validPrio,
+          dueDate: dueValid,
+          today: !!parsed.today || dueValid === getLocalDateStr(),
+          recurrence: validRec,
+          mins: minsVal,
+          notes: String(parsed.notes || '').trim()
+        }
+      };
+    }
+    function commitAiTaskAction(act) {
+      const now = Date.now();
+      const today = getLocalDateStr();
+      const newItem = {
+        id: 'item-' + now + '-' + Math.random().toString(36).slice(2, 6),
+        tabId: act.tabId,
+        subId: act.subId || '',
+        nestedId: act.nestedId || '',
+        groupId: '',
+        title: act.title,
+        priority: act.priority || 'Normal',
+        done: false,
+        doneDate: '',
+        createdDate: today,
+        updatedAt: now,
+        dueDate: act.dueDate || '',
+        recurrence: act.recurrence || 'none',
+        mins: act.mins || 15,
+        today: !!act.today,
+        notes: act.notes || ''
+      };
+      state.items.unshift(newItem);
+      saveState(true);
+      render();
+      showToast(getAiLang() === 'ml-IN' ? `ടാസ്ക് "${act.tabName}"-ൽ ചേർത്തു!` : `Added to ${act.tabName}!`);
+      return newItem;
+    }
+    function addAiMsg(role, text, allowAutoSpeak = false, saveableQ = '', taskAction = null) {
       if (role === 'user') _lastAiUserQ = text;
       const box = document.getElementById('ai-messages');
       const div = document.createElement('div');
@@ -4121,6 +4207,39 @@
           actions.appendChild(sv);
         }
         if (actions.children.length) div.appendChild(actions);
+        if (taskAction) {
+          const card = document.createElement('div');
+          card.className = 'mt-2 p-2.5 rounded-xl bg-emerald-50 border border-emerald-200 space-y-1.5';
+          const loc = [taskAction.tabName, taskAction.subName, taskAction.nestedName].filter(Boolean).join(' > ');
+          const metaParts = [taskAction.priority];
+          if (taskAction.dueDate) metaParts.push('Due: ' + taskAction.dueDate);
+          if (taskAction.recurrence && taskAction.recurrence !== 'none') metaParts.push('↻ ' + taskAction.recurrence);
+          if (taskAction.today) metaParts.push('Today');
+          card.innerHTML = `
+            <div class="text-[10px] font-bold uppercase tracking-wider text-emerald-700">New Task Preview</div>
+            <div class="text-xs font-bold text-slate-900 leading-snug break-words">${escapeHtml(taskAction.title)}</div>
+            <div class="flex flex-wrap gap-1 text-[10px] font-semibold">
+              <span class="px-1.5 py-0.5 rounded bg-white border border-emerald-200 text-emerald-800">${escapeHtml(loc)}</span>
+              ${metaParts.map(p => `<span class="px-1.5 py-0.5 rounded bg-white border border-slate-200 text-slate-700">${escapeHtml(p)}</span>`).join('')}
+            </div>
+            <div class="flex items-center gap-1.5 pt-1">
+              <button type="button" data-ai-add-ok="1" class="flex-1 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-[11px] font-bold transition">✓ Add Task</button>
+              <button type="button" data-ai-add-no="1" class="px-3 py-1.5 rounded-lg bg-white hover:bg-slate-100 border border-slate-300 text-slate-600 text-[11px] font-semibold transition">Cancel</button>
+            </div>
+          `;
+          const okBtn = card.querySelector('[data-ai-add-ok]');
+          const noBtn = card.querySelector('[data-ai-add-no]');
+          okBtn.onclick = () => {
+            commitAiTaskAction(taskAction);
+            const btnRow = okBtn.parentElement;
+            btnRow.innerHTML = `<span class="text-[11px] font-bold text-emerald-800">✓ Added to ${escapeHtml(taskAction.tabName)}</span>`;
+          };
+          noBtn.onclick = () => {
+            const btnRow = noBtn.parentElement;
+            btnRow.innerHTML = `<span class="text-[11px] font-medium text-slate-500">Cancelled</span>`;
+          };
+          div.appendChild(card);
+        }
         if (allowAutoSpeak && state.settings && state.settings.aiAutoSpeak) {
           speakAiText(text);
         }
@@ -4162,18 +4281,36 @@
       if (apiKey) {
         try {
           const ctx = buildAiTaskContext();
+          const tabSchema = buildAiTabSchema();
+          const activeTabId = (state.ui && state.ui.activeTabId && state.ui.activeTabId !== 'today' && state.ui.activeTabId !== 'tracker') ? state.ui.activeTabId : '';
           const prompt = `You are a concise, friendly personal Task & Habit Planner assistant.
-You have read-only access to the user's current tasks below:
+Current date: ${getLocalDateStr()}
+Active tabId: ${activeTabId || 'none'}
+
+User's current tasks:
 ${ctx}
+
+Available tabs/subtabs/nested tabs (use EXACT ids):
+${tabSchema}
 
 Instructions:
 - Reply in the same language as the user's question (if asked in Malayalam, reply in natural, clear Malayalam; if asked in English, reply in English; if ambiguous, default to ${lang === 'ml-IN' ? 'Malayalam' : 'English'}).
-- Keep your reply concise (2-5 short sentences or a brief bullet list), directly answering based on the user's real tasks when relevant.
-- Do not claim you edited, completed, or deleted tasks — you can only read and advise on them.
+- Keep your reply concise (2-4 short sentences or a brief bullet list).
+- If the user clearly asks to CREATE / ADD / SCHEDULE / REMIND them about a new task, write a short confirmation sentence (saying it is ready to confirm below) and append EXACTLY ONE fenced block at the end:
+\`\`\`TASK_ACTION
+{"title":"concise task title","tabId":"exact tab id","subId":"exact sub id or empty","nestedId":"exact nested id or empty","priority":"Urgent|Important|Normal|Low","dueDate":"YYYY-MM-DD or empty","today":true,"recurrence":"none|daily|weekly|monthly|yearly","mins":15,"notes":""}
+\`\`\`
+- Resolve relative dates like "today", "tomorrow", "ഇന്ന്", "നാളെ" relative to ${getLocalDateStr()}.
+- If the user is NOT asking to create a new task, do NOT include TASK_ACTION. Do not claim you edited, completed, or deleted existing tasks.
 
 User question: ${q}`;
           const out = await callGeminiApi(apiKey, prompt);
-          if (out.ok) { addAiMsg('bot', out.text, true); return; }
+          if (out.ok) {
+            const parsed = extractAiTaskAction(out.text);
+            const display = parsed.cleanText || (parsed.action ? (lang === 'ml-IN' ? 'ഈ ടാസ്ക് ആഡ് ചെയ്യാൻ താഴെയുള്ള Add Task ബട്ടൺ അമർത്തൂ:' : 'Tap Add Task below to save this task:') : out.text);
+            addAiMsg('bot', display, true, q, parsed.action);
+            return;
+          }
           addAiMsg('bot', `API error — ${out.error}`);
           return;
         } catch (e) {
