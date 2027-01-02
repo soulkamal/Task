@@ -146,7 +146,7 @@
         <div class="min-w-0">
           <h1 class="text-lg sm:text-xl font-extrabold text-slate-900 tracking-tight truncate">Task &amp; Habit Planner</h1>
           <div class="flex flex-wrap items-center gap-1.5 mt-0.5">
-            <span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-100 text-amber-800 border border-amber-300 shrink-0" title="App version codename">Jackfruit</span>
+            <span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-100 text-amber-800 border border-amber-300 shrink-0" title="App version codename">Kumquat</span>
             <p class="text-[11px] text-slate-500 font-medium">3-level unified planner &bull; Private Drive Sync</p>
           </div>
         </div>
@@ -617,7 +617,11 @@
           <span id="ai-autospeak-label">Auto Read: Off</span>
         </button>
       </div>
-      <div class="px-3 py-2 bg-emerald-50/60 border-b border-emerald-100 flex gap-1.5 overflow-x-auto no-scrollbar">
+      <div class="px-3 py-1.5 bg-white border-b border-slate-200 flex items-center gap-1.5 text-[11px]">
+        <button id="btn-ai-tab-chat" type="button" class="flex-1 py-1.5 rounded-lg font-bold bg-emerald-600 text-white transition">Chat</button>
+        <button id="btn-ai-tab-saved" type="button" class="flex-1 py-1.5 rounded-lg font-bold bg-slate-100 text-slate-600 hover:bg-slate-200 transition">Saved Notes (<span id="ai-saved-count">0</span>)</button>
+      </div>
+      <div id="ai-chips-bar" class="px-3 py-2 bg-emerald-50/60 border-b border-emerald-100 flex gap-1.5 overflow-x-auto no-scrollbar">
         <button type="button" data-ai-chip-live="today" class="px-2.5 py-1 rounded-full bg-amber-50 border border-amber-300 text-[11px] font-semibold text-amber-900 whitespace-nowrap shrink-0">Today's Tasks</button>
         <button type="button" data-ai-chip-live="overdue" class="px-2.5 py-1 rounded-full bg-rose-50 border border-rose-300 text-[11px] font-semibold text-rose-800 whitespace-nowrap shrink-0">Overdue</button>
         <button type="button" data-ai-chip="How to clean kitchen counters fast?" class="px-2.5 py-1 rounded-full bg-white border border-emerald-200 text-[11px] font-medium text-emerald-800 whitespace-nowrap shrink-0">Kitchen</button>
@@ -628,6 +632,12 @@
         <button type="button" data-ai-chip="How to prioritize urgent tasks" class="px-2.5 py-1 rounded-full bg-white border border-emerald-200 text-[11px] font-medium text-emerald-800 whitespace-nowrap shrink-0">Prioritize</button>
       </div>
       <div id="ai-messages" class="flex-1 overflow-y-auto p-3 space-y-2.5 bg-slate-50/50"></div>
+      <div id="ai-saved-view" class="hidden flex-1 flex flex-col overflow-hidden bg-slate-50/50">
+        <div class="p-2.5 bg-white border-b border-slate-200">
+          <input id="ai-saved-search" type="search" placeholder="Search saved notes (മലയാളം / English)..." class="w-full px-3 py-1.5 text-xs rounded-lg border border-slate-200 focus:outline-none focus:ring-2 focus:ring-emerald-500" />
+        </div>
+        <div id="ai-saved-list" class="flex-1 overflow-y-auto p-3 space-y-2"></div>
+      </div>
       <form id="ai-form" class="p-2.5 bg-white border-t border-slate-200 flex items-center gap-1.5">
         <button id="btn-ai-mic" type="button" class="p-2 rounded-xl bg-slate-100 text-slate-600 hover:bg-emerald-100 hover:text-emerald-700 shrink-0" title="Voice input"><i data-lucide="mic" class="w-4 h-4"></i></button>
         <input id="ai-input" type="text" placeholder="Ask cleaning or planning tips..." class="flex-1 px-3 py-2 text-xs sm:text-sm rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-emerald-500" />
@@ -838,6 +848,7 @@
           { id: 'seed-4', tabId: 'tab-wellness', subId: 'sub-wel-0', nestedId: '', groupId: '', title: '20 min stretching & breathing', priority: 'Important', done: false, doneDate: '', createdDate: today, mins: 20, today: false, notes: '' }
         ],
         history: [],
+        savedNotes: [],
         activeTimers: [],
         stoppedTimers: {},
         activeTimer: null,
@@ -1219,6 +1230,7 @@
         groups: mergeById(local.groups, remote.groups).filter(g => !mergedDeletedNodes[g.id]),
         items: mergeItems(local.items, remote.items).filter(it => !mergedDeletedNodes[it.id]),
         history: mergeById(local.history, remote.history).filter(h => !mergedDeletedNodes[h.id]).sort((a, b) => String(b.date || '').localeCompare(String(a.date || ''))),
+        savedNotes: mergeById(local.savedNotes, remote.savedNotes).filter(n => !mergedDeletedNodes[n.id]).sort((a, b) => (Number(b.updatedAt || b.createdAt) || 0) - (Number(a.updatedAt || a.createdAt) || 0)),
         ...(() => {
           const mergedStopped = {};
           const lStop = (local.stoppedTimers && typeof local.stoppedTimers === 'object') ? local.stoppedTimers : {};
@@ -3999,20 +4011,116 @@
       }
       return lines.join('\n');
     }
-    function addAiMsg(role, text, allowAutoSpeak = false) {
+    let _lastAiUserQ = '';
+    function ensureSavedNotes() {
+      if (!Array.isArray(state.savedNotes)) state.savedNotes = [];
+      return state.savedNotes;
+    }
+    function updateSavedNotesBadge() {
+      const el = document.getElementById('ai-saved-count');
+      if (el) el.textContent = String(ensureSavedNotes().length);
+    }
+    function saveAiNote(question, answer) {
+      const notes = ensureSavedNotes();
+      const now = Date.now();
+      const qClean = (question || 'AI Note').trim();
+      const aClean = (answer || '').trim();
+      if (!aClean) return false;
+      const dup = notes.find(n => n.question === qClean && n.answer === aClean);
+      if (dup) { showToast('Already saved.'); return true; }
+      notes.unshift({
+        id: 'ainote-' + now + '-' + Math.random().toString(36).slice(2, 6),
+        question: qClean,
+        answer: aClean,
+        date: getLocalDateStr(),
+        createdAt: now,
+        updatedAt: now
+      });
+      saveState(true);
+      updateSavedNotesBadge();
+      showToast(getAiLang() === 'ml-IN' ? 'ഓഫ്‌ലൈൻ നോട്ട് ആയി സേവ് ചെയ്തു!' : 'Saved to offline Notes!');
+      return true;
+    }
+    function renderSavedNotesList() {
+      updateSavedNotesBadge();
+      const listEl = document.getElementById('ai-saved-list');
+      if (!listEl) return;
+      const q = (document.getElementById('ai-saved-search')?.value || '').trim().toLowerCase();
+      const notes = ensureSavedNotes().filter(n => {
+        if (!q) return true;
+        return String(n.question || '').toLowerCase().includes(q) || String(n.answer || '').toLowerCase().includes(q);
+      });
+      if (!notes.length) {
+        listEl.innerHTML = `<div class="text-center py-8 px-4 text-xs text-slate-400">${q
+          ? 'No matching saved notes.'
+          : (getAiLang() === 'ml-IN'
+              ? 'സേവ് ചെയ്ത നോട്ടുകൾ ഒന്നുമില്ല. ചാറ്റിലെ മറുപടികൾക്ക് താഴെയുള്ള <strong>Save</strong> ബട്ടൺ അമർത്തൂ.'
+              : 'No saved notes yet. Tap <strong>Save</strong> on any AI reply to keep it offline & backed up.')}</div>`;
+        return;
+      }
+      listEl.innerHTML = notes.map(n => `
+        <div class="p-3 rounded-xl bg-white border border-slate-200 shadow-xs space-y-1.5">
+          <div class="flex items-start justify-between gap-2">
+            <div class="text-xs font-bold text-slate-800 leading-snug break-words">${escapeHtml(n.question || 'Saved Note')}</div>
+            <span class="px-1.5 py-0.5 rounded-md text-[10px] font-semibold bg-slate-100 text-slate-500 shrink-0">${escapeHtml(n.date || '')}</span>
+          </div>
+          <div class="text-xs text-slate-600 leading-relaxed whitespace-pre-wrap break-words">${escapeHtml(n.answer || '')}</div>
+          <div class="flex items-center gap-3 pt-1 border-t border-slate-100 text-[10px] font-semibold">
+            <button type="button" data-saved-listen="${escapeHtml(n.id)}" class="text-emerald-700 hover:underline">${/[\u0D00-\u0D7F]/.test(n.answer || '') ? 'കേൾക്കുക' : 'Listen'}</button>
+            <button type="button" data-saved-copy="${escapeHtml(n.id)}" class="text-sky-700 hover:underline">Copy</button>
+            <button type="button" data-saved-del="${escapeHtml(n.id)}" class="ml-auto text-rose-600 hover:underline">Delete</button>
+          </div>
+        </div>
+      `).join('');
+    }
+    function switchAiView(mode) {
+      const isSaved = mode === 'saved';
+      document.getElementById('ai-messages').classList.toggle('hidden', isSaved);
+      document.getElementById('ai-chips-bar').classList.toggle('hidden', isSaved);
+      document.getElementById('ai-form').classList.toggle('hidden', isSaved);
+      document.getElementById('ai-saved-view').classList.toggle('hidden', !isSaved);
+      const bChat = document.getElementById('btn-ai-tab-chat');
+      const bSaved = document.getElementById('btn-ai-tab-saved');
+      const actCls = 'flex-1 py-1.5 rounded-lg font-bold bg-emerald-600 text-white transition';
+      const idlCls = 'flex-1 py-1.5 rounded-lg font-bold bg-slate-100 text-slate-600 hover:bg-slate-200 transition';
+      bChat.className = isSaved ? idlCls : actCls;
+      bSaved.className = isSaved ? actCls : idlCls;
+      if (isSaved) renderSavedNotesList();
+    }
+    function addAiMsg(role, text, allowAutoSpeak = false, saveableQ = '') {
+      if (role === 'user') _lastAiUserQ = text;
       const box = document.getElementById('ai-messages');
       const div = document.createElement('div');
       div.className = role === 'user'
         ? 'ml-auto max-w-[82%] px-3 py-2 rounded-2xl rounded-br-sm bg-emerald-600 text-white text-xs leading-relaxed whitespace-pre-wrap'
         : 'mr-auto max-w-[86%] px-3 py-2 rounded-2xl rounded-bl-sm bg-white border border-slate-200 text-slate-800 text-xs leading-relaxed shadow-xs whitespace-pre-wrap';
       div.textContent = text;
-      if (role === 'bot' && 'speechSynthesis' in window) {
-        const sp = document.createElement('button');
-        sp.type = 'button';
-        sp.className = 'block mt-1 text-[10px] font-semibold text-emerald-700 hover:underline';
-        sp.textContent = /[\u0D00-\u0D7F]/.test(text) ? 'കേൾക്കുക (Listen)' : 'Listen';
-        sp.onclick = () => speakAiText(text);
-        div.appendChild(sp);
+      if (role === 'bot') {
+        const actions = document.createElement('div');
+        actions.className = 'flex items-center gap-3 mt-1.5 pt-1 border-t border-slate-100';
+        if ('speechSynthesis' in window) {
+          const sp = document.createElement('button');
+          sp.type = 'button';
+          sp.className = 'text-[10px] font-semibold text-emerald-700 hover:underline';
+          sp.textContent = /[\u0D00-\u0D7F]/.test(text) ? 'കേൾക്കുക (Listen)' : 'Listen';
+          sp.onclick = () => speakAiText(text);
+          actions.appendChild(sp);
+        }
+        const pairedQ = saveableQ || _lastAiUserQ;
+        if (pairedQ) {
+          const sv = document.createElement('button');
+          sv.type = 'button';
+          sv.className = 'text-[10px] font-semibold text-sky-700 hover:underline';
+          sv.textContent = 'Save Note';
+          sv.onclick = () => {
+            if (saveAiNote(pairedQ, text)) {
+              sv.textContent = '✓ Saved';
+              sv.className = 'text-[10px] font-bold text-emerald-700';
+            }
+          };
+          actions.appendChild(sv);
+        }
+        if (actions.children.length) div.appendChild(actions);
         if (allowAutoSpeak && state.settings && state.settings.aiAutoSpeak) {
           speakAiText(text);
         }
@@ -4099,6 +4207,15 @@ User question: ${q}`;
           return;
         }
       }
+      const savedHit = ensureSavedNotes().find(n => {
+        const nq = String(n.question || '').toLowerCase();
+        const na = String(n.answer || '').toLowerCase();
+        return nq.includes(lower) || lower.includes(nq) || (lower.length >= 4 && na.includes(lower));
+      });
+      if (savedHit) {
+        addAiMsg('bot', `[Saved Note • ${savedHit.date || ''}]\n${savedHit.answer}`, true, savedHit.question);
+        return;
+      }
       const hit = OFFLINE_KB.find(k => k.keys.some(w => lower.includes(w)));
       addAiMsg('bot', hit ? hit.ans : (lang === 'ml-IN'
         ? 'കൂടുതൽ കൃത്യമായ മലയാളം മറുപടികൾക്ക് മുകളിലെ API Key ബട്ടണിൽ Gemini API key ചേർക്കുക.'
@@ -4108,10 +4225,41 @@ User question: ${q}`;
       document.getElementById('ai-modal').classList.remove('hidden');
       document.getElementById('ai-api-key-input').value = state.settings.geminiApiKey || '';
       syncAiVoiceControls();
+      updateSavedNotesBadge();
+      switchAiView('chat');
       if (!document.getElementById('ai-messages').children.length) {
         addAiMsg('bot', getAiLang() === 'ml-IN'
           ? 'നമസ്കാരം! മൈക്ക് അമർത്തി മലയാളത്തിൽ സംസാരിച്ച് ഇന്നത്തെ ടാസ്കുകളെക്കുറിച്ചോ ക്ലീനിംഗ് ടിപ്സിനെക്കുറിച്ചോ ചോദിക്കാം.'
           : 'Hi! Tap the mic or type to ask about your Today/Overdue tasks, cleaning tips, or prioritization.');
+      }
+    });
+    document.getElementById('btn-ai-tab-chat').addEventListener('click', () => switchAiView('chat'));
+    document.getElementById('btn-ai-tab-saved').addEventListener('click', () => switchAiView('saved'));
+    document.getElementById('ai-saved-search').addEventListener('input', () => renderSavedNotesList());
+    document.getElementById('ai-saved-list').addEventListener('click', (e) => {
+      const lb = e.target.closest('[data-saved-listen]');
+      if (lb) {
+        const note = ensureSavedNotes().find(n => n.id === lb.dataset.savedListen);
+        if (note) speakAiText(note.answer);
+        return;
+      }
+      const cb = e.target.closest('[data-saved-copy]');
+      if (cb) {
+        const note = ensureSavedNotes().find(n => n.id === cb.dataset.savedCopy);
+        if (note && navigator.clipboard) {
+          navigator.clipboard.writeText(`${note.question}\n\n${note.answer}`).then(() => showToast('Copied!'));
+        }
+        return;
+      }
+      const db = e.target.closest('[data-saved-del]');
+      if (db) {
+        const id = db.dataset.savedDel;
+        if (!state.deletedNodes || typeof state.deletedNodes !== 'object') state.deletedNodes = {};
+        state.deletedNodes[id] = Date.now();
+        state.savedNotes = ensureSavedNotes().filter(n => n.id !== id);
+        saveState(true);
+        renderSavedNotesList();
+        showToast('Saved note deleted.');
       }
     });
     document.getElementById('btn-ai-lang-ml').addEventListener('click', () => {
