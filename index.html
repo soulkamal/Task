@@ -95,7 +95,7 @@
         <div class="min-w-0">
           <div class="flex items-center gap-2 min-w-0">
             <h1 class="text-lg sm:text-xl font-extrabold text-slate-900 tracking-tight truncate">Task &amp; Habit Planner</h1>
-            <span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-100 text-amber-800 border border-amber-300 shrink-0" title="App version codename">Persimmon</span>
+            <span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-100 text-amber-800 border border-amber-300 shrink-0" title="App version codename">Pomelo</span>
           </div>
           <p class="text-[11px] text-slate-500 font-medium">3-level unified planner &bull; Private Drive Sync</p>
         </div>
@@ -968,6 +968,7 @@
             if (!parsed.ui) parsed.ui = createDefaultState().ui;
             if (!parsed.ui.lastSubByTab || typeof parsed.ui.lastSubByTab !== 'object') parsed.ui.lastSubByTab = {};
             if (!parsed.ui.lastNestedBySub || typeof parsed.ui.lastNestedBySub !== 'object') parsed.ui.lastNestedBySub = {};
+            parsed.ui.histDate = getLocalDateStr();
             if (!parsed.settings) parsed.settings = createDefaultState().settings;
             if (!Array.isArray(parsed.activeTimers)) {
               parsed.activeTimers = parsed.activeTimer ? [parsed.activeTimer] : [];
@@ -1526,6 +1527,7 @@
             <div class="flex items-center gap-1.5">
               <label class="text-[11px] font-semibold text-slate-500">Date:</label>
               <input type="date" data-period-date="${scope}" value="${escapeHtml(dateVal || getLocalDateStr())}" class="px-2 py-1 rounded-lg border border-slate-200 text-xs font-medium bg-white" />
+              ${(dateVal && dateVal !== getLocalDateStr()) ? `<button type="button" data-period-today="${scope}" class="px-2 py-1 rounded-lg border border-emerald-300 bg-emerald-50 text-emerald-700 text-[11px] font-bold hover:bg-emerald-100">Today</button>` : ''}
             </div>
           ` : `<span class="text-[11px] font-semibold text-emerald-700 bg-emerald-50 border border-emerald-200 px-2 py-0.5 rounded-md">${escapeHtml(periodLabel(period, dateVal))}</span>`}
         </div>
@@ -1541,9 +1543,17 @@
       return `
         <div class="flex flex-col gap-2 p-3.5 rounded-xl border ${item.done ? 'bg-emerald-50/50 border-emerald-200/80' : (getDueStatus(item) === 'overdue' ? 'bg-rose-50/40 border-rose-300 hover:border-rose-400' : 'bg-white border-slate-200 hover:border-slate-300')} transition shadow-xs">
           <div class="flex items-start gap-3">
-            <button type="button" role="checkbox" aria-checked="${!!item.done}" data-toggle-done="${escapeHtml(item.id)}" class="mt-0.5 w-6 h-6 rounded-lg border-2 flex items-center justify-center shrink-0 transition ${item.done ? 'bg-emerald-600 border-emerald-600 text-white' : 'border-slate-300 bg-white hover:border-emerald-500'}">
-              ${item.done ? '<i data-lucide="check" class="w-4 h-4"></i>' : ''}
-            </button>
+            ${(() => {
+              const _isRec = !!(item.recurrence && item.recurrence !== 'none');
+              const _today = getLocalDateStr();
+              const _recToday = _isRec && item.doneDate === _today;
+              const _recAhead = _isRec && !_recToday && !item.done && item.doneDate && item.dueDate && item.dueDate > _today;
+              const _checked = !!item.done || _recToday || _recAhead;
+              const _cls = (item.done || _recToday)
+                ? 'bg-emerald-600 border-emerald-600 text-white'
+                : (_recAhead ? 'bg-emerald-100 border-emerald-500 text-emerald-700' : 'border-slate-300 bg-white hover:border-emerald-500');
+              return `<button type="button" role="checkbox" aria-checked="${_checked}" data-toggle-done="${escapeHtml(item.id)}" title="${_recToday ? 'Done today (next: ' + escapeHtml(item.dueDate || '') + ')' : (_recAhead ? 'Done on ' + escapeHtml(item.doneDate) + ' (next: ' + escapeHtml(item.dueDate || '') + ')' : '')}" class="mt-0.5 w-6 h-6 rounded-lg border-2 flex items-center justify-center shrink-0 transition ${_cls}">${_checked ? '<i data-lucide="check" class="w-4 h-4"></i>' : ''}</button>`;
+            })()}
             <div class="flex-1 min-w-0 cursor-pointer" data-edit-item="${escapeHtml(item.id)}">
               <div class="flex flex-wrap items-center gap-1.5">
                 <select data-inline-prio="${escapeHtml(item.id)}" class="px-1.5 py-0.5 rounded-md text-[11px] border cursor-pointer ${prioBadgeClass(item.priority || 'Normal')}">
@@ -1551,7 +1561,7 @@
                 </select>
                 ${item.done && item.doneDate ? `<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[10px] font-semibold bg-emerald-100 text-emerald-800 border border-emerald-200">Done: ${escapeHtml(item.doneDate)}</span>` : (item.createdDate ? `<span class="text-[10px] text-slate-400 font-medium">${escapeHtml(item.createdDate)}</span>` : '')}
                 ${renderDueBadgeHtml(item)}
-                ${item.recurrence && item.recurrence !== 'none' ? `<span class="inline-flex items-center gap-0.5 px-2 py-0.5 rounded-md text-[10px] font-bold bg-indigo-50 text-indigo-700 border border-indigo-200">↻ ${escapeHtml(item.recurrence.charAt(0).toUpperCase() + item.recurrence.slice(1))}</span>` : ''}
+                ${item.recurrence && item.recurrence !== 'none' ? `<span class="inline-flex items-center gap-0.5 px-2 py-0.5 rounded-md text-[10px] font-bold bg-indigo-50 text-indigo-700 border border-indigo-200">↻ ${escapeHtml(item.recurrence.charAt(0).toUpperCase() + item.recurrence.slice(1))}</span>${(item.doneDate === getLocalDateStr()) ? `<span class="inline-flex items-center gap-0.5 px-2 py-0.5 rounded-md text-[10px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200">✓ Done today${item.dueDate ? ' &bull; Next: ' + escapeHtml(item.dueDate) : ''}</span>` : (item.doneDate && item.dueDate && item.dueDate > getLocalDateStr() ? `<span class="inline-flex items-center gap-0.5 px-2 py-0.5 rounded-md text-[10px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200">✓ Done &bull; Next: ${escapeHtml(item.dueDate)}</span>` : '')}` : ''}
                 ${item.trackSince ? `<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[10px] font-bold bg-slate-900 text-violet-200 border border-slate-700">${escapeHtml(formatDaysAgo(item))}${item.trackCount ? ` &bull; &times;${item.trackCount}` : ''}</span>` : ''}
                 ${bc.tabName && state.ui.activeTabId === 'today' ? `<span class="px-2 py-0.5 rounded-md text-[10px] font-semibold bg-emerald-50 text-emerald-800 border border-emerald-200">${escapeHtml(bc.tabName)}</span>` : ''}
                 ${bc.subName ? `<span class="px-2 py-0.5 rounded-md text-[10px] font-semibold bg-sky-50 text-sky-800 border border-sky-200">${escapeHtml(bc.subName)}</span>` : ''}
@@ -1776,6 +1786,29 @@
         }
         return true;
       }).sort((a, b) => {
+        const tSort = (u.activeTabId === 'today') ? (u.todaySort || 'default') : 'default';
+        if (tSort === 'prio-desc') {
+          const pa = PRIO_ORDER[a.priority || 'Normal'] ?? 2;
+          const pb = PRIO_ORDER[b.priority || 'Normal'] ?? 2;
+          if (pa !== pb) return pa - pb;
+          return String(a.title || '').localeCompare(String(b.title || ''));
+        }
+        if (tSort === 'prio-asc') {
+          const pa = PRIO_ORDER[a.priority || 'Normal'] ?? 2;
+          const pb = PRIO_ORDER[b.priority || 'Normal'] ?? 2;
+          if (pa !== pb) return pb - pa;
+          return String(a.title || '').localeCompare(String(b.title || ''));
+        }
+        if (tSort === 'name-asc') return String(a.title || '').localeCompare(String(b.title || ''));
+        if (tSort === 'name-desc') return String(b.title || '').localeCompare(String(a.title || ''));
+        if (tSort === 'due-asc') {
+          const da = a.dueDate || '9999-99-99';
+          const db = b.dueDate || '9999-99-99';
+          if (da !== db) return da.localeCompare(db);
+          return (PRIO_ORDER[a.priority || 'Normal'] ?? 2) - (PRIO_ORDER[b.priority || 'Normal'] ?? 2);
+        }
+        if (tSort === 'time-asc') return (Number(a.mins) || 0) - (Number(b.mins) || 0);
+        if (tSort === 'time-desc') return (Number(b.mins) || 0) - (Number(a.mins) || 0);
         if (u.filter === 'due' || u.filter === 'overdue') {
           return String(a.dueDate || '9999-99-99').localeCompare(String(b.dueDate || '9999-99-99'));
         }
@@ -1826,6 +1859,97 @@
       const emptyState = (ungrouped.length === 0 && groupsHtml === '')
         ? `<div class="rounded-xl border border-dashed border-slate-200 p-8 text-center text-sm text-slate-500">${q ? `No items match &ldquo;${escapeHtml(liveItemSearch.trim())}&rdquo;. Tap &times; to clear.` : (u.activeTabId === 'today' ? 'No items focused for Today yet. Tap the Target icon on any item!' : 'No items here yet. Add one above!')}</div>`
         : '';
+
+      if (u.activeTabId === 'today' && ungrouped.length > 0) {
+        const groupBy = u.todayGroupBy || 'tab';
+        const todaySort = u.todaySort || 'default';
+        const collapsedToday = (u.collapsedTodayGroups && typeof u.collapsedTodayGroups === 'object') ? u.collapsedTodayGroups : {};
+
+        const bucketMap = new Map();
+        if (groupBy === 'tab') {
+          ungrouped.forEach(it => {
+            const t = findTab(it.tabId);
+            const k = t ? t.name : 'Other';
+            if (!bucketMap.has(k)) bucketMap.set(k, []);
+            bucketMap.get(k).push(it);
+          });
+        } else if (groupBy === 'priority') {
+          ['Urgent', 'Important', 'Normal', 'Low'].forEach(p => {
+            const list = ungrouped.filter(it => (it.priority || 'Normal') === p);
+            if (list.length > 0) bucketMap.set(p, list);
+          });
+        }
+
+        const keys = Array.from(bucketMap.keys());
+        const anyCollapsed = keys.some(k => !!collapsedToday[k]);
+        const allCollapsed = keys.length > 0 && keys.every(k => !!collapsedToday[k]);
+        const prioDot = {
+          Urgent: 'bg-rose-500',
+          Important: 'bg-amber-500',
+          Normal: 'bg-sky-500',
+          Low: 'bg-slate-400'
+        };
+
+        const controlsHtml = `
+          <div class="flex flex-wrap items-center justify-between gap-2 pb-1">
+            <div class="flex flex-wrap items-center gap-1.5">
+              <span class="text-[11px] font-bold text-slate-500 whitespace-nowrap">${ungrouped.length} item${ungrouped.length === 1 ? '' : 's'}${groupBy !== 'none' ? ` &bull; ${keys.length} ${groupBy === 'tab' ? (keys.length === 1 ? 'tab' : 'tabs') : (keys.length === 1 ? 'priority' : 'priorities')}` : ''}</span>
+              <select data-today-group-by="1" class="px-2 py-1 rounded-lg text-[11px] font-bold border border-slate-300 bg-white text-slate-700 cursor-pointer">
+                <option value="tab" ${groupBy === 'tab' ? 'selected' : ''}>Group: Tab</option>
+                <option value="priority" ${groupBy === 'priority' ? 'selected' : ''}>Group: Priority</option>
+                <option value="none" ${groupBy === 'none' ? 'selected' : ''}>Group: Flat</option>
+              </select>
+              <select data-today-sort="1" class="px-2 py-1 rounded-lg text-[11px] font-bold border border-slate-300 bg-white text-slate-700 cursor-pointer">
+                <option value="default" ${todaySort === 'default' ? 'selected' : ''}>Default order</option>
+                <option value="prio-desc" ${todaySort === 'prio-desc' ? 'selected' : ''}>Priority (High &rarr; Low)</option>
+                <option value="prio-asc" ${todaySort === 'prio-asc' ? 'selected' : ''}>Priority (Low &rarr; High)</option>
+                <option value="due-asc" ${todaySort === 'due-asc' ? 'selected' : ''}>Due Date (Soonest)</option>
+                <option value="name-asc" ${todaySort === 'name-asc' ? 'selected' : ''}>Name (A &rarr; Z)</option>
+                <option value="name-desc" ${todaySort === 'name-desc' ? 'selected' : ''}>Name (Z &rarr; A)</option>
+                <option value="time-asc" ${todaySort === 'time-asc' ? 'selected' : ''}>Time (Shortest)</option>
+                <option value="time-desc" ${todaySort === 'time-desc' ? 'selected' : ''}>Time (Longest)</option>
+              </select>
+            </div>
+            ${groupBy !== 'none' ? `
+              <div class="flex items-center gap-1.5">
+                <button type="button" data-today-expand-all="1" class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-[11px] font-bold border transition whitespace-nowrap ${!anyCollapsed ? 'bg-slate-100 text-slate-400 border-slate-200 cursor-default' : 'bg-white text-slate-700 border-slate-300 hover:bg-slate-50'}">
+                  <i data-lucide="chevrons-down" class="w-3.5 h-3.5"></i>
+                  <span>Expand All</span>
+                </button>
+                <button type="button" data-today-collapse-all="1" class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-[11px] font-bold border transition whitespace-nowrap ${allCollapsed ? 'bg-slate-100 text-slate-400 border-slate-200 cursor-default' : 'bg-white text-slate-700 border-slate-300 hover:bg-slate-50'}">
+                  <i data-lucide="chevrons-up" class="w-3.5 h-3.5"></i>
+                  <span>Collapse All</span>
+                </button>
+              </div>
+            ` : ''}
+          </div>
+        `;
+
+        if (groupBy === 'none') {
+          return `${controlsHtml}${ungrouped.map(renderItemCard).join('')}`;
+        }
+
+        const sectionsHtml = keys.map(k => {
+          const list = bucketMap.get(k) || [];
+          const isClosed = q ? false : !!collapsedToday[k];
+          const dotCls = groupBy === 'priority' ? (prioDot[k] || 'bg-slate-400') : '';
+          return `
+            <div class="rounded-2xl border border-slate-200/90 bg-white overflow-hidden shadow-xs">
+              <button type="button" data-today-toggle-group="${escapeHtml(k)}" class="w-full flex items-center justify-between gap-2 px-3.5 py-2.5 bg-slate-50 hover:bg-slate-100 transition text-left">
+                <div class="flex items-center gap-2 min-w-0">
+                  <i data-lucide="${isClosed ? 'chevron-right' : 'chevron-down'}" class="w-4 h-4 text-slate-500 shrink-0"></i>
+                  ${dotCls ? `<span class="w-2.5 h-2.5 rounded-full ${dotCls} shrink-0"></span>` : ''}
+                  <h3 class="text-xs font-extrabold uppercase tracking-wider text-slate-700 truncate">${escapeHtml(k)}</h3>
+                </div>
+                <span class="px-2 py-0.5 rounded-full bg-slate-200/80 text-slate-700 text-[11px] font-bold whitespace-nowrap shrink-0">${list.length} item${list.length === 1 ? '' : 's'}</span>
+              </button>
+              ${isClosed ? '' : `<div class="p-2.5 space-y-2.5">${list.map(renderItemCard).join('')}</div>`}
+            </div>
+          `;
+        }).join('');
+
+        return `${controlsHtml}<div class="space-y-2.5">${sectionsHtml}</div>`;
+      }
 
       return `${groupsHtml}${ungrouped.map(renderItemCard).join('')}${emptyState}`;
     }
@@ -2476,6 +2600,34 @@
       }
 
       // Tracker section expand/collapse
+      // Today Tab Group Expand/Collapse
+      const todayToggle = e.target.closest('[data-today-toggle-group]');
+      if (todayToggle) {
+        const name = todayToggle.dataset.todayToggleGroup;
+        if (!state.ui.collapsedTodayGroups || typeof state.ui.collapsedTodayGroups !== 'object') state.ui.collapsedTodayGroups = {};
+        if (state.ui.collapsedTodayGroups[name]) delete state.ui.collapsedTodayGroups[name];
+        else state.ui.collapsedTodayGroups[name] = true;
+        saveState(); render(); return;
+      }
+      if (e.target.closest('[data-today-expand-all]')) {
+        state.ui.collapsedTodayGroups = {};
+        saveState(); render(); return;
+      }
+      if (e.target.closest('[data-today-collapse-all]')) {
+        const map = {};
+        const groupBy = state.ui.todayGroupBy || 'tab';
+        if (groupBy === 'priority') {
+          ['Urgent', 'Important', 'Normal', 'Low'].forEach(p => { map[p] = true; });
+        } else {
+          state.items.filter(x => x.today).forEach(it => {
+            const t = findTab(it.tabId);
+            map[t ? t.name : 'Other'] = true;
+          });
+        }
+        state.ui.collapsedTodayGroups = map;
+        saveState(); render(); return;
+      }
+
       const trkToggle = e.target.closest('[data-tracker-toggle-tab]');
       if (trkToggle) {
         const name = trkToggle.dataset.trackerToggleTab;
@@ -2587,6 +2739,7 @@
       const fBtn = e.target.closest('[data-filter]');
       if (fBtn) {
         state.ui.filter = fBtn.dataset.filter;
+        if (state.ui.filter === 'history') state.ui.histDate = getLocalDateStr();
         saveState(); render(); return;
       }
       // Priority filter chip
@@ -2598,8 +2751,18 @@
       // Period filter
       const pBtn = e.target.closest('[data-period-scope]');
       if (pBtn) {
-        if (pBtn.dataset.periodScope === 'hist') state.ui.histPeriod = pBtn.dataset.periodVal;
-        else state.ui.statsPeriod = pBtn.dataset.periodVal;
+        if (pBtn.dataset.periodScope === 'hist') {
+          state.ui.histPeriod = pBtn.dataset.periodVal;
+          if (pBtn.dataset.periodVal === 'day') state.ui.histDate = getLocalDateStr();
+        } else {
+          state.ui.statsPeriod = pBtn.dataset.periodVal;
+        }
+        saveState(); render(); return;
+      }
+      const pTodayBtn = e.target.closest('[data-period-today]');
+      if (pTodayBtn) {
+        state.ui.histDate = getLocalDateStr();
+        state.ui.histPeriod = 'day';
         saveState(); render(); return;
       }
       // Heatmap cell jump to History day
@@ -2627,21 +2790,37 @@
         const recur = it.recurrence && it.recurrence !== 'none' ? it.recurrence : '';
         if (recur && !it.done) {
           const dt = getLocalDateStr();
-          const bc = getBreadcrumb(it.tabId, it.subId, it.nestedId);
-          state.history.unshift({
-            id: uid('hist'), itemId: it.id,
-            tabId: it.tabId, subId: it.subId, nestedId: it.nestedId,
-            tabName: bc.tabName, subName: bc.subName, nestedName: bc.nestedName,
-            title: it.title, date: dt, dueDate: it.dueDate || '', durationSec: (Number(it.mins) || 0) * 60,
-            mins: Number(it.mins) || 0, notes: it.notes || ''
-          });
-          const nextDue = advanceRecurrenceDate(it.dueDate || dt, recur);
-          it.dueDate = nextDue;
-          it.done = false;
-          it.doneDate = dt;
-          showToast(`↻ Logged! Next ${recur} due: ${nextDue}`);
+          const completeRecur = () => {
+            const bc = getBreadcrumb(it.tabId, it.subId, it.nestedId);
+            state.history.unshift({
+              id: uid('hist'), itemId: it.id,
+              tabId: it.tabId, subId: it.subId, nestedId: it.nestedId,
+              tabName: bc.tabName, subName: bc.subName, nestedName: bc.nestedName,
+              title: it.title, date: dt, dueDate: it.dueDate || '', durationSec: (Number(it.mins) || 0) * 60,
+              mins: Number(it.mins) || 0, notes: it.notes || ''
+            });
+            const nextDue = advanceRecurrenceDate(it.dueDate || dt, recur);
+            it.dueDate = nextDue;
+            it.done = false;
+            it.doneDate = dt;
+            it.updatedAt = Date.now();
+            saveState(); render();
+            showToast(`✓ Done! Next ${recur} due: ${nextDue}`);
+          };
+          const alreadyToday = it.doneDate === dt;
+          const alreadyAhead = !alreadyToday && it.doneDate && it.dueDate && it.dueDate > dt;
+          if (alreadyToday || alreadyAhead) {
+            const msg = alreadyToday
+              ? `"${it.title}" was already completed today (next due: ${it.dueDate || '—'}). Log it again and push to the next ${recur}?`
+              : `"${it.title}" was completed on ${it.doneDate} (next due: ${it.dueDate}). Log it again and push to the next ${recur}?`;
+            openConfirmModal(`Already Done (${recur})`, msg, completeRecur);
+            return;
+          }
+          completeRecur();
+          return;
         } else {
           it.done = !it.done;
+          it.updatedAt = Date.now();
           if (it.done) {
             const dt = getLocalDateStr();
             it.doneDate = dt;
@@ -2869,6 +3048,13 @@
       } else if (e.target.matches('[data-period-date]')) {
         state.ui.histDate = e.target.value || getLocalDateStr();
         state.ui.histPeriod = 'day';
+        saveState(); render();
+      } else if (e.target.matches('[data-today-group-by]')) {
+        state.ui.todayGroupBy = e.target.value || 'tab';
+        state.ui.collapsedTodayGroups = {};
+        saveState(); render();
+      } else if (e.target.matches('[data-today-sort]')) {
+        state.ui.todaySort = e.target.value || 'default';
         saveState(); render();
       }
     });
