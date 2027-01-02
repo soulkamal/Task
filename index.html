@@ -140,7 +140,7 @@
         <div class="min-w-0">
           <div class="flex items-center gap-2 min-w-0">
             <h1 class="text-lg sm:text-xl font-extrabold text-slate-900 tracking-tight truncate">Task &amp; Habit Planner</h1>
-            <span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-100 text-amber-800 border border-amber-300 shrink-0" title="App version codename">Feijoa</span>
+            <span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-100 text-amber-800 border border-amber-300 shrink-0" title="App version codename">Gooseberry</span>
           </div>
           <p class="text-[11px] text-slate-500 font-medium">3-level unified planner &bull; Private Drive Sync</p>
         </div>
@@ -2158,7 +2158,26 @@
         </div>
       ` : '';
 
-      return `<div class="bg-white rounded-2xl border border-slate-200/90 p-3.5 sm:p-4 shadow-xs">${addForm}${prioBar}${searchBar}<div id="items-results-wrap" class="space-y-2.5">${renderItemsResultsHtml()}</div></div>`;
+      const _psOpen = !!u.prioSearchExpanded || !!liveItemSearch;
+      const _psBadgeParts = [];
+      if (u.prioFilter && u.prioFilter !== 'All') _psBadgeParts.push(u.prioFilter);
+      if (liveItemSearch) _psBadgeParts.push(`"${liveItemSearch.trim().slice(0, 14)}"`);
+      const _psBadge = _psBadgeParts.length ? _psBadgeParts.join(' • ') : 'All';
+      const prioSearchDrawer = `
+        <div class="mb-3 rounded-xl border border-slate-200/80 bg-slate-50 overflow-hidden">
+          <button type="button" data-toggle-prio-search="1" class="w-full flex items-center justify-between gap-2 px-3 py-2 text-left hover:bg-slate-100 transition">
+            <span class="inline-flex items-center gap-1.5 text-xs font-bold text-slate-700 min-w-0">
+              <i data-lucide="${_psOpen ? 'chevron-down' : 'chevron-right'}" class="w-3.5 h-3.5 shrink-0"></i>
+              <i data-lucide="search" class="w-3.5 h-3.5 shrink-0 text-slate-500"></i>
+              <span class="truncate">Priority &amp; Search</span>
+            </span>
+            <span class="px-2 py-0.5 rounded-full text-[10px] font-bold shrink-0 ${_psBadgeParts.length ? 'bg-slate-800 text-white' : 'bg-slate-200/80 text-slate-600'}">${_psOpen ? 'Hide' : escapeHtml(_psBadge)}</span>
+          </button>
+          ${_psOpen ? `<div class="px-3 pb-2.5 pt-1.5 border-t border-slate-200/70">${prioBar}${searchBar.replace('relative mb-3', 'relative')}</div>` : ''}
+        </div>
+      `;
+
+      return `<div class="bg-white rounded-2xl border border-slate-200/90 p-3.5 sm:p-4 shadow-xs">${addForm}${prioSearchDrawer}<div id="items-results-wrap" class="space-y-2.5">${renderItemsResultsHtml()}</div></div>`;
     }
 
     function renderHistoryView() {
@@ -2777,6 +2796,19 @@
       }
 
       // Tracker section expand/collapse
+      // Priority & Search Drawer Expand/Collapse
+      if (e.target.closest('[data-toggle-prio-search]')) {
+        state.ui.prioSearchExpanded = !state.ui.prioSearchExpanded;
+        saveState(); render();
+        if (state.ui.prioSearchExpanded) {
+          setTimeout(() => {
+            const inp = document.getElementById('items-live-search');
+            if (inp) inp.focus();
+          }, 50);
+        }
+        return;
+      }
+
       // Add New Item Form Expand/Collapse
       if (e.target.closest('[data-toggle-add-form]')) {
         state.ui.addFormExpanded = !state.ui.addFormExpanded;
